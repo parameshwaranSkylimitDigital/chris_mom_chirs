@@ -72,7 +72,9 @@ export const listMoments = query({
       .paginate(args.paginationOpts);
 
     const page = await Promise.all(
-      paginated.page.map(async (m) => {
+      paginated.page
+        .filter((m) => !m.deletedAt)
+        .map(async (m) => {
         const author = memberMap.get(m.authorId);
         return {
           _id: m._id,

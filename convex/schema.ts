@@ -94,6 +94,7 @@ export default defineSchema({
     storageId: v.id("_storage"),
     reactions: reactionsValidator,
     createdAt: v.number(),
+    deletedAt: v.optional(v.number()),
   }).index("by_event", ["eventId"]),
 
   reactionVotes: defineTable({

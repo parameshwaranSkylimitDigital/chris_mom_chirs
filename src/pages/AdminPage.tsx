@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
@@ -64,6 +65,7 @@ export function AdminPage() {
   const resetMemberInvite = useMutation(api.admin.resetMemberInvite);
   const runOneTimeDraw = useMutation(api.admin.runOneTimeDraw);
   const unlockReveal = useMutation(api.admin.unlockReveal);
+  const deleteEvent = useMutation(api.admin.deleteEvent);
 
   const [title, setTitle] = useState("Office Chris Mom 2026");
   const [locationInputs, setLocationInputs] = useState<string[]>([
@@ -93,6 +95,7 @@ export function AdminPage() {
   const [editingEvent, setEditingEvent] = useState(false);
   const [confirmDrawOpen, setConfirmDrawOpen] = useState(false);
   const [confirmEarlyRevealOpen, setConfirmEarlyRevealOpen] = useState(false);
+  const [confirmDeleteEventOpen, setConfirmDeleteEventOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -479,23 +482,34 @@ export function AdminPage() {
                     {overview.event.startDate} → {overview.event.endDate}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTitle(overview.event!.title);
-                    setStartDate(overview.event!.startDate);
-                    setEndDate(overview.event!.endDate);
-                    setLocationInputs(
-                      overview.event!.locations.length > 0
-                        ? [...overview.event!.locations]
-                        : [""]
-                    );
-                    setEditingEvent(true);
-                  }}
-                  className="theme-pill shrink-0 rounded-xl border border-[var(--subcard-border)] px-3 py-1.5 text-xs font-medium"
-                >
-                  Edit
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTitle(overview.event!.title);
+                      setStartDate(overview.event!.startDate);
+                      setEndDate(overview.event!.endDate);
+                      setLocationInputs(
+                        overview.event!.locations.length > 0
+                          ? [...overview.event!.locations]
+                          : [""]
+                      );
+                      setEditingEvent(true);
+                    }}
+                    className="theme-pill rounded-xl border border-[var(--subcard-border)] px-3 py-1.5 text-xs font-medium"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteEventOpen(true)}
+                    aria-label="Delete event"
+                    title="Delete event"
+                    className="badge-red rounded-xl border p-1.5 transition hover:opacity-85"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 border-t border-[var(--subcard-border)] pt-3">
@@ -806,6 +820,29 @@ export function AdminPage() {
         confirmLabel="Unlock Reveal Now"
         onConfirm={() => void handleUnlockReveal(true)}
         onCancel={() => setConfirmEarlyRevealOpen(false)}
+      />
+
+      <ConfirmModal
+        open={confirmDeleteEventOpen}
+        title="Delete This Event?"
+        message="This will permanently delete the event along with all members, pairings, and tasks. Moment photos will be archived (soft-deleted) so they can be recovered later."
+        confirmLabel="Delete Event"
+        onConfirm={() => {
+          setConfirmDeleteEventOpen(false);
+          setErrorMsg(null);
+          setStatusMsg(null);
+          if (!adminToken) return;
+          void deleteEvent({ sessionToken: adminToken })
+            .then(() => {
+              setLastIssued(null);
+              setEditingEvent(false);
+              setStatusMsg("Event deleted. You can create a new event now.");
+            })
+            .catch((err) =>
+              setErrorMsg(formatErrorMessage(err, "Failed to delete event"))
+            );
+        }}
+        onCancel={() => setConfirmDeleteEventOpen(false)}
       />
     </div>
   );

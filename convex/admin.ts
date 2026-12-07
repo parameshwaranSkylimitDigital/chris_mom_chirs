@@ -365,3 +365,72 @@ export const unlockReveal = mutation({
     return { revealUnlocked: true };
   },
 });
+
+export const deleteEvent = mutation({
+  args: { sessionToken: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireAdminSession(ctx, args.sessionToken);
+
+    const event = await ctx.db.query("events").first();
+    if (!event) return null;
+
+    for await (const moment of ctx.db
+      .query("moments")
+      .withIndex("by_event", (q) => q.eq("eventId", event._id))) {
+      for await (const rv of ctx.db
+        .query("reactionVotes")
+        .withIndex("by_target_member", (q) =>
+          q.eq("targetType", "moment").eq("targetId", moment._id)
+        )) {
+        await ctx.db.delete(rv._id);
+      }
+      if (!moment.deletedAt) {
+        await ctx.db.patch(moment._id, { deletedAt: Date.now() });
+      }
+    }
+
+    for await (const member of ctx.db
+      .query("members")
+      .withIndex("by_event", (q) => q.eq("eventId", event._id))) {
+      for await (const task of ctx.db
+        .query("tasks")
+        .withIndex("by_receiver", (q) => q.eq("receiverId", member._id))) {
+        for await (const rv of ctx.db
+          .query("reactionVotes")
+          .withIndex("by_target_member", (q) =>
+            q.eq("targetType", "task").eq("targetId", task._id)
+          )) {
+          await ctx.db.delete(rv._id);
+        }
+        if (task.proofStorageId) {
+          await ctx.storage.delete(task.proofStorageId);
+        }
+        await ctx.db.delete(task._id);
+      }
+
+      for await (const session of ctx.db
+        .query("sessions")
+        .withIndex("by_member", (q) => q.eq("memberId", member._id))) {
+        await ctx.db.delete(session._id);
+      }
+
+      await ctx.db.delete(member._id);
+    }
+
+    for await (const pairing of ctx.db
+      .query("pairings")
+      .withIndex("by_event", (q) => q.eq("eventId", event._id))) {
+      await ctx.db.delete(pairing._id);
+    }
+
+    for await (const sub of ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_event", (q) => q.eq("eventId", event._id))) {
+      await ctx.db.delete(sub._id);
+    }
+
+    await ctx.db.delete(event._id);
+    return null;
+  },
+});
