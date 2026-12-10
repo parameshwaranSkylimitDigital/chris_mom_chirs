@@ -375,9 +375,11 @@ export const deleteEvent = mutation({
     const event = await ctx.db.query("events").first();
     if (!event) return null;
 
+    const preservedMomentStorageIds = new Set<string>();
     for await (const moment of ctx.db
       .query("moments")
       .withIndex("by_event", (q) => q.eq("eventId", event._id))) {
+      preservedMomentStorageIds.add(moment.storageId);
       for await (const rv of ctx.db
         .query("reactionVotes")
         .withIndex("by_target_member", (q) =>
@@ -403,7 +405,10 @@ export const deleteEvent = mutation({
           )) {
           await ctx.db.delete(rv._id);
         }
-        if (task.proofStorageId) {
+        if (
+          task.proofStorageId &&
+          !preservedMomentStorageIds.has(task.proofStorageId)
+        ) {
           await ctx.storage.delete(task.proofStorageId);
         }
         await ctx.db.delete(task._id);

@@ -237,6 +237,19 @@ export const completeTask = mutation({
         proofNote: cleanedNote,
         reviewNote: undefined,
       });
+      if (args.proofStorageId) {
+        const captionText = cleanedNote
+          ? `${task.title} — ${cleanedNote}`
+          : task.title;
+        await ctx.db.insert("moments", {
+          eventId: task.eventId,
+          authorId: member._id,
+          caption: captionText.slice(0, 200),
+          storageId: args.proofStorageId,
+          reactions: EMPTY_REACTIONS,
+          createdAt: Date.now(),
+        });
+      }
       await ctx.scheduler.runAfter(0, internal.pushNode.sendPushToMember, {
         memberId: task.senderId,
         title: "👀 Proof Submitted for Review!",
@@ -253,6 +266,19 @@ export const completeTask = mutation({
       proofNote: cleanedNote,
       completedAt: Date.now(),
     });
+    if (args.proofStorageId) {
+      const captionText = cleanedNote
+        ? `${task.title} — ${cleanedNote}`
+        : task.title;
+      await ctx.db.insert("moments", {
+        eventId: task.eventId,
+        authorId: member._id,
+        caption: captionText.slice(0, 200),
+        storageId: args.proofStorageId,
+        reactions: EMPTY_REACTIONS,
+        createdAt: Date.now(),
+      });
+    }
 
     return null;
   },

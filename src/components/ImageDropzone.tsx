@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDropzone, type FileRejection } from "react-dropzone";
-import { Camera, ImagePlus, RefreshCw, X } from "lucide-react";
+import { Camera, ImagePlus, RefreshCw, SwitchCamera, X } from "lucide-react";
 
 interface ImageDropzoneProps {
   file: File | null;
@@ -24,7 +25,97 @@ export function ImageDropzone({
   compact = false,
 }: ImageDropzoneProps) {
   const [rejectionError, setRejectionError] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [facingMode, setFacingMode] = useState<"environment" | "user">(
+    "environment"
+  );
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cameraOpen) {
+      stopCameraStream();
+      return;
+    }
+
+    let cancelled = false;
+    async function startStream() {
+      stopCameraStream();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => undefined);
+        }
+      } catch {
+        // Camera API unavailable or denied -> fall back to native capture input
+        if (!cancelled) {
+          setCameraOpen(false);
+          cameraInputRef.current?.click();
+        }
+      }
+    }
+
+    void startStream();
+    return () => {
+      cancelled = true;
+      stopCameraStream();
+    };
+  }, [cameraOpen, facingMode, stopCameraStream]);
+
+  function handleOpenCamera() {
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function"
+    ) {
+      setCameraOpen(true);
+    } else {
+      cameraInputRef.current?.click();
+    }
+  }
+
+  function handleSnapPhoto() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const captured = new File([blob], `camera-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        setRejectionError(null);
+        onChange(captured);
+        setCameraOpen(false);
+      },
+      "image/jpeg",
+      0.9
+    );
+  }
 
   const onDrop = useCallback(
     (accepted: File[], rejected: FileRejection[]) => {
@@ -122,7 +213,7 @@ export function ImageDropzone({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  cameraInputRef.current?.click();
+                  handleOpenCamera();
                 }}
                 className="theme-pill inline-flex items-center gap-1 rounded-full border border-[var(--subcard-border)] px-2.5 py-1 text-[11px] font-semibold"
               >
@@ -133,30 +224,89 @@ export function ImageDropzone({
                 or pick from gallery
               </span>
             </div>
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => {
-                const picked = e.target.files?.[0];
-                if (picked) {
-                  setRejectionError(null);
-                  onChange(picked);
-                }
-                e.target.value = "";
-              }}
-            />
           </div>
         )}
       </div>
+
+      {/* Native fallback camera input kept outside dropzone root */}
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) {
+            setRejectionError(null);
+            onChange(picked);
+          }
+          e.target.value = "";
+        }}
+      />
 
       {rejectionError && (
         <p className="badge-red rounded-lg border px-2.5 py-1 text-[11px] font-medium">
           {rejectionError}
         </p>
       )}
+
+      {cameraOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[60] flex flex-col bg-black"
+          >
+            <div className="flex items-center justify-between px-4 py-3 text-white">
+              <span className="text-sm font-semibold">📸 Take Photo</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFacingMode((m) =>
+                      m === "environment" ? "user" : "environment"
+                    )
+                  }
+                  aria-label="Switch camera"
+                  className="rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25"
+                >
+                  <SwitchCamera className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraOpen(false)}
+                  aria-label="Close camera"
+                  className="rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="h-full w-full object-cover"
+              />
+            </div>
+
+            <div className="flex items-center justify-center bg-black/80 py-6">
+              <button
+                type="button"
+                onClick={handleSnapPhoto}
+                aria-label="Capture photo"
+                className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-white/20 transition active:scale-90"
+              >
+                <span className="h-12 w-12 rounded-full bg-white" />
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

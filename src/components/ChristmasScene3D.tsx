@@ -1,9 +1,14 @@
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Float, OrbitControls, Sparkles, useGLTF } from "@react-three/drei";
-import { Maximize2, X } from "lucide-react";
+import { Maximize2, Volume2, VolumeX, X } from "lucide-react";
 import { Box3, Vector3, type Group, type MeshStandardMaterial } from "three";
+import {
+  isJingleSoundEnabled,
+  startJingleMusic,
+  stopJingleMusic,
+} from "../lib/jingleSound";
 
 const GLB_PATH = "/models/stylized_christmas_pack.glb";
 
@@ -377,6 +382,39 @@ export function ChristmasScene3D({
 }: ChristmasScene3DProps) {
   const [boosted, setBoosted] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [musicOn, setMusicOn] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      stopJingleMusic();
+    };
+  }, []);
+
+  function toggleMusic() {
+    if (musicOn) {
+      stopJingleMusic();
+      setMusicOn(false);
+    } else {
+      startJingleMusic();
+      setMusicOn(true);
+    }
+  }
+
+  function handleExpand() {
+    setExpanded(true);
+    if (isJingleSoundEnabled() && !musicOn) {
+      startJingleMusic();
+      setMusicOn(true);
+    }
+  }
+
+  function handleCloseExpanded() {
+    setExpanded(false);
+    if (musicOn) {
+      stopJingleMusic();
+      setMusicOn(false);
+    }
+  }
 
   function triggerSpin() {
     setBoosted(true);
@@ -395,7 +433,27 @@ export function ChristmasScene3D({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            setExpanded(true);
+            toggleMusic();
+          }}
+          aria-label={musicOn ? "Mute Jingle Bells music" : "Play Jingle Bells music"}
+          title={musicOn ? "Mute Jingle Bells" : "Play Jingle Bells"}
+          className={`absolute left-2 top-2 z-10 rounded-full p-1.5 backdrop-blur-xs transition ${
+            musicOn
+              ? "bg-amber-500/80 text-slate-950"
+              : "bg-slate-900/60 text-white/80 opacity-85 hover:bg-slate-900/85 hover:text-white group-hover:opacity-100"
+          }`}
+        >
+          {musicOn ? (
+            <Volume2 className="h-3.5 w-3.5" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleExpand();
           }}
           aria-label="Expand 3D scene full screen"
           title="Full screen 3D view"
@@ -421,14 +479,36 @@ export function ChristmasScene3D({
                   Drag to orbit · Pinch or scroll to zoom · Tap to twirl
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpanded(false)}
-                aria-label="Close full screen 3D view"
-                className="rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleMusic}
+                  aria-label={musicOn ? "Mute Jingle Bells" : "Play Jingle Bells"}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    musicOn
+                      ? "bg-amber-400 text-slate-950"
+                      : "bg-white/10 text-white hover:bg-white/20"
+                  }`}
+                >
+                  {musicOn ? (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5" /> Music On
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="h-3.5 w-3.5" /> Music Off
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCloseExpanded}
+                  aria-label="Close full screen 3D view"
+                  className="rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
             <div
               onClick={triggerSpin}
