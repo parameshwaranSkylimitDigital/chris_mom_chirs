@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -17,6 +17,8 @@ import {
   Share,
   Sun,
   User,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import {
@@ -31,6 +33,11 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from "../lib/pushNotifications";
+import {
+  isJingleSoundEnabled,
+  playSantaJingle,
+  setJingleSoundEnabled,
+} from "../lib/jingleSound";
 import { formatDateRange } from "../lib/dates";
 import { LocationBadge } from "../components/LocationBadge";
 import { HollyDoodle } from "../components/ChristmasVectors";
@@ -79,6 +86,8 @@ export function DashboardPage() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(isJingleSoundEnabled);
+  const prevAlertCountRef = useRef<number | null>(null);
   const [oneTimeReveal, setOneTimeReveal] = useState<OneTimeReveal | null>(
     null
   );
@@ -91,6 +100,19 @@ export function DashboardPage() {
     void getExistingPushSubscription().then((sub) => {
       setPushEnabled(Boolean(sub));
     });
+  }, []);
+
+  // Play Santa jingle when a push notification arrives while the app is open
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    function onSwMessage(event: MessageEvent) {
+      if (event.data?.type === "CHRIS_MOM_PUSH" && isJingleSoundEnabled()) {
+        playSantaJingle();
+      }
+    }
+    navigator.serviceWorker.addEventListener("message", onSwMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onSwMessage);
   }, []);
 
   async function handleTogglePush() {
@@ -140,6 +162,25 @@ export function DashboardPage() {
       navigate("/", { replace: true });
     }
   }, [sessionToken, data, navigate]);
+
+  // Play Santa jingle when new incoming tasks or child proof reviews arrive live
+  useEffect(() => {
+    if (!data) return;
+    const incomingPending = data.myIncomingTasks.filter(
+      (t) => t.status === "pending"
+    ).length;
+    const childInReview = data.myChildTasks.filter(
+      (t) => t.status === "in_review"
+    ).length;
+    const total = incomingPending + childInReview;
+
+    if (prevAlertCountRef.current !== null && total > prevAlertCountRef.current) {
+      if (soundEnabled) {
+        playSantaJingle();
+      }
+    }
+    prevAlertCountRef.current = total;
+  }, [data, soundEnabled]);
 
   async function handleLogout() {
     if (sessionToken) {
@@ -307,37 +348,68 @@ export function DashboardPage() {
                 </div>
               )}
 
-              {isPushSupported() && vapidPublicKey && (
-                <div className="mt-3 border-t border-[var(--subcard-border)] pt-2.5">
-                  <button
-                    type="button"
-                    disabled={pushBusy}
-                    onClick={() => void handleTogglePush()}
-                    className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                      pushEnabled
-                        ? "badge-emerald"
-                        : "theme-pill border-[var(--subcard-border)]"
-                    }`}
-                  >
-                    {pushEnabled ? (
-                      <>
-                        <Bell className="h-3.5 w-3.5" />
-                        Alerts: On
-                      </>
-                    ) : (
-                      <>
-                        <BellOff className="h-3.5 w-3.5" />
-                        {pushBusy ? "Enabling..." : "Enable Alerts"}
-                      </>
-                    )}
-                  </button>
-                  {pushError && (
-                    <p className="mt-1 text-center text-[10px] text-red-400">
-                      {pushError}
-                    </p>
+              <div className="mt-3 space-y-2 border-t border-[var(--subcard-border)] pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    setJingleSoundEnabled(next);
+                    if (next) {
+                      playSantaJingle();
+                    }
+                  }}
+                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    soundEnabled
+                      ? "badge-amber"
+                      : "theme-pill border-[var(--subcard-border)]"
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5" />
+                      Santa Jingle: On
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="h-3.5 w-3.5" />
+                      Santa Jingle: Off
+                    </>
                   )}
-                </div>
-              )}
+                </button>
+
+                {isPushSupported() && vapidPublicKey && (
+                  <div>
+                    <button
+                      type="button"
+                      disabled={pushBusy}
+                      onClick={() => void handleTogglePush()}
+                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                        pushEnabled
+                          ? "badge-emerald"
+                          : "theme-pill border-[var(--subcard-border)]"
+                      }`}
+                    >
+                      {pushEnabled ? (
+                        <>
+                          <Bell className="h-3.5 w-3.5" />
+                          Alerts: On
+                        </>
+                      ) : (
+                        <>
+                          <BellOff className="h-3.5 w-3.5" />
+                          {pushBusy ? "Enabling..." : "Enable Alerts"}
+                        </>
+                      )}
+                    </button>
+                    {pushError && (
+                      <p className="mt-1 text-center text-[10px] text-red-400">
+                        {pushError}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {!isStandalone && (canPrompt || isIos) && (
                 <div className="mt-3 border-t border-[var(--subcard-border)] pt-2.5">

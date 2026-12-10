@@ -1,4 +1,4 @@
-const CACHE_NAME = "chris-mom-shell-v3";
+const CACHE_NAME = "chris-mom-shell-v4";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -68,13 +68,24 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      tag: data.tag,
-      data: { url: data.url },
-    })
+    Promise.all([
+      self.registration.showNotification(data.title, {
+        body: data.body,
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: data.tag,
+        silent: false,
+        vibrate: [120, 60, 120, 60, 200],
+        data: { url: data.url },
+      }),
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((clientList) => {
+          for (const client of clientList) {
+            client.postMessage({ type: "CHRIS_MOM_PUSH", payload: data });
+          }
+        }),
+    ])
   );
 });
 
