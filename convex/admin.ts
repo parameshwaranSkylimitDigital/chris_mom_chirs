@@ -259,6 +259,45 @@ export const resetMemberInvite = mutation({
   },
 });
 
+export const deleteMember = mutation({
+  args: {
+    sessionToken: v.string(),
+    memberId: v.id("members"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireAdminSession(ctx, args.sessionToken);
+
+    const event = await ctx.db.query("events").first();
+    if (!event) {
+      throw new Error("Event not found");
+    }
+    if (event.drawCompleted) {
+      throw new Error("Cannot remove a member after the draw has already run");
+    }
+
+    const member = await ctx.db.get(args.memberId);
+    if (!member || member.eventId !== event._id) {
+      throw new Error("Member not found");
+    }
+
+    for await (const session of ctx.db
+      .query("sessions")
+      .withIndex("by_member", (q) => q.eq("memberId", member._id))) {
+      await ctx.db.delete(session._id);
+    }
+
+    for await (const sub of ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_member", (q) => q.eq("memberId", member._id))) {
+      await ctx.db.delete(sub._id);
+    }
+
+    await ctx.db.delete(member._id);
+    return null;
+  },
+});
+
 export const runOneTimeDraw = mutation({
   args: { sessionToken: v.string() },
   returns: v.object({

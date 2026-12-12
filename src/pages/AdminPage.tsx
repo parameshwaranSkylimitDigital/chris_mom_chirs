@@ -63,6 +63,7 @@ export function AdminPage() {
   const upsertEvent = useMutation(api.admin.upsertEvent);
   const addMember = useMutation(api.admin.addMember);
   const resetMemberInvite = useMutation(api.admin.resetMemberInvite);
+  const deleteMember = useMutation(api.admin.deleteMember);
   const runOneTimeDraw = useMutation(api.admin.runOneTimeDraw);
   const unlockReveal = useMutation(api.admin.unlockReveal);
   const deleteEvent = useMutation(api.admin.deleteEvent);
@@ -96,6 +97,10 @@ export function AdminPage() {
   const [confirmDrawOpen, setConfirmDrawOpen] = useState(false);
   const [confirmEarlyRevealOpen, setConfirmEarlyRevealOpen] = useState(false);
   const [confirmDeleteEventOpen, setConfirmDeleteEventOpen] = useState(false);
+  const [memberToDelete, setMemberToDelete] = useState<{
+    _id: Id<"members">;
+    name: string;
+  } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -773,15 +778,30 @@ export function AdminPage() {
                           locations={locations}
                         />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleResetInvite(m._id, m.name)}
-                        title="Reset Invite / PIN"
-                        className="theme-pill inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--subcard-border)] px-2.5 py-1.5 text-xs font-medium"
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                        Reset
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleResetInvite(m._id, m.name)}
+                          title="Reset Invite / PIN"
+                          className="theme-pill inline-flex items-center gap-1 rounded-xl border border-[var(--subcard-border)] px-2.5 py-1.5 text-xs font-medium"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Reset
+                        </button>
+                        {!overview.event.drawCompleted && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMemberToDelete({ _id: m._id, name: m.name })
+                            }
+                            aria-label={`Remove ${m.name}`}
+                            title={`Remove ${m.name}`}
+                            className="badge-red rounded-xl border p-1.5 transition hover:opacity-85"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -820,6 +840,31 @@ export function AdminPage() {
         confirmLabel="Unlock Reveal Now"
         onConfirm={() => void handleUnlockReveal(true)}
         onCancel={() => setConfirmEarlyRevealOpen(false)}
+      />
+
+      <ConfirmModal
+        open={memberToDelete !== null}
+        title={`Remove ${memberToDelete?.name ?? "Member"}?`}
+        message={`This will remove ${memberToDelete?.name ?? "this member"} from the event before the draw. Any active session or push alert for them will be cleared.`}
+        confirmLabel="Remove Member"
+        onConfirm={() => {
+          const target = memberToDelete;
+          setMemberToDelete(null);
+          if (!adminToken || !target) return;
+          setErrorMsg(null);
+          setStatusMsg(null);
+          void deleteMember({ sessionToken: adminToken, memberId: target._id })
+            .then(() => {
+              setLastIssued((prev) =>
+                prev?.name === target.name ? null : prev
+              );
+              setStatusMsg(`${target.name} removed from the event.`);
+            })
+            .catch((err) =>
+              setErrorMsg(formatErrorMessage(err, "Failed to remove member"))
+            );
+        }}
+        onCancel={() => setMemberToDelete(null)}
       />
 
       <ConfirmModal
