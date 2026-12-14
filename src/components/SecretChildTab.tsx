@@ -530,7 +530,7 @@ export function SecretChildTab({
         onClose={() => setLightbox(null)}
       />
 
-      {/* Anonymous Elf Credits (5 Credits Total, Max 1/Day) */}
+      {/* Anonymous Elf Credits (3 Credits Total, Max 1/Day) */}
       {eventPhase === "drawn" && (
         <div className="festive-subcard rounded-2xl border p-3.5 sm:rounded-3xl sm:p-4">
           <button
@@ -547,7 +547,7 @@ export function SecretChildTab({
                 ·{" "}
                 {myMatch.anonCreditUsedToday
                   ? "Used today ✓"
-                  : `${creditsRemaining}/5 left`}
+                  : `${creditsRemaining}/3 left`}
               </span>
             </div>
             {elfOpen ? (

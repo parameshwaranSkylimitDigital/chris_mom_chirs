@@ -81,8 +81,8 @@ export const sendMomTask = mutation({
       )
       .take(5);
 
-    if (sentToday.length >= 2) {
-      throw new Error("Daily limit reached: max 2 Mom tasks per day");
+    if (sentToday.length >= 1) {
+      throw new Error("Daily limit reached: max 1 Mom task per day");
     }
 
     const taskId = await ctx.db.insert("tasks", {

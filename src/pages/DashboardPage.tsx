@@ -283,7 +283,7 @@ export function DashboardPage() {
                 <div className="festive-subcard rounded-2xl border px-3 py-2">
                   <p className="text-theme-muted text-[10px]">Elf Credits</p>
                   <p className="font-semibold text-red-400">
-                    {data.me.creditsRemaining} / 5
+                    {data.me.creditsRemaining} / 3
                   </p>
                 </div>
               </div>
@@ -342,7 +342,7 @@ export function DashboardPage() {
                     shown to your Secret Mom.
                   </p>
                   <p className="text-theme-secondary mt-1">
-                    • <strong>5 Elf Credits:</strong> Use 1/day on Daily Board
+                    • <strong>3 Elf Credits:</strong> Use 1/day on Daily Board
                     to send anonymous tasks.
                   </p>
                 </div>

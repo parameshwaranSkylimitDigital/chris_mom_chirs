@@ -160,7 +160,7 @@ export const getMyDashboard = query({
             status: "codename_only",
             childAliasForMom: pairingAsMom.childAliasForMom,
             momTasksSentToday: momTasksToday.length,
-            maxMomTasksPerDay: 2,
+            maxMomTasksPerDay: 1,
             anonCreditUsedToday: anonTasksToday.length >= 1,
           };
         }

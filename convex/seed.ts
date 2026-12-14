@@ -134,7 +134,7 @@ export const insertSeedData = internalMutation({
         pinHash: "",
         onboarded: true,
         ownCodename,
-        creditsRemaining: i % 3 === 0 ? 4 : 5,
+        creditsRemaining: i % 3 === 0 ? 2 : 3,
         createdAt: now - 1000 * 60 * 60 * 72,
       });
 

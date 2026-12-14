@@ -127,7 +127,7 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
     )!;
     expect(unwrapOnce.childAliasForMom).not.toBe(childSession.ownCodename);
 
-    // 6. Mom tasks: wrong password rejected, max 2/day enforced
+    // 6. Mom tasks: wrong password rejected, max 1/day enforced
     await expect(
       t.mutation(api.tasks.sendMomTask, {
         sessionToken: aliceSession.sessionToken,
@@ -141,15 +141,10 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
       title: "Task 1",
       taskPassword: "holly",
     });
-    await t.mutation(api.tasks.sendMomTask, {
-      sessionToken: aliceSession.sessionToken,
-      title: "Task 2",
-      taskPassword: "holly",
-    });
     await expect(
       t.mutation(api.tasks.sendMomTask, {
         sessionToken: aliceSession.sessionToken,
-        title: "Task 3",
+        title: "Task 2",
         taskPassword: "holly",
       })
     ).rejects.toThrow(/Daily limit/);
@@ -206,7 +201,7 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
       title: "Sing Jingle Bells!",
       taskPassword: "snowy",
     });
-    expect(anon1.creditsRemaining).toBe(4);
+    expect(anon1.creditsRemaining).toBe(2);
 
     // Dave tries to target Bob on the same day -> rejected, Dave keeps 5 credits
     await expect(
@@ -221,13 +216,13 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
     const daveDash = await t.query(api.match.getMyDashboard, {
       sessionToken: daveSession.sessionToken,
     });
-    expect(daveDash?.me.creditsRemaining).toBe(5);
+    expect(daveDash?.me.creditsRemaining).toBe(3);
 
     // 8. Common Daily Tasks Dashboard has zero senderId
     const dailyBoard = await t.query(api.tasks.getDailyTasksDashboard, {
       sessionToken: daveSession.sessionToken,
     });
-    expect(dailyBoard.tasks.length).toBe(3);
+    expect(dailyBoard.tasks.length).toBe(2);
     for (const task of dailyBoard.tasks) {
       expect("senderId" in task).toBe(false);
     }

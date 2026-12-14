@@ -208,7 +208,7 @@ export const addMember = mutation({
       pinHash: "",
       onboarded: false,
       ownCodename,
-      creditsRemaining: 5,
+      creditsRemaining: 3,
       createdAt: Date.now(),
     });
 
