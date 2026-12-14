@@ -1,7 +1,7 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
-export type ReactionKey = "tree" | "santa" | "gift" | "laugh" | "heart";
+export type ReactionKey = "tree" | "santa" | "gift" | "laugh" | "heart" | "fire";
 
 export interface ReactionsCount {
   tree: number;
@@ -9,6 +9,27 @@ export interface ReactionsCount {
   gift: number;
   laugh: number;
   heart: number;
+  fire: number;
+}
+
+export interface RawReactionsCount {
+  tree: number;
+  santa: number;
+  gift: number;
+  laugh: number;
+  heart: number;
+  fire?: number;
+}
+
+export function normalizeReactions(r: RawReactionsCount): ReactionsCount {
+  return {
+    tree: r.tree,
+    santa: r.santa,
+    gift: r.gift,
+    laugh: r.laugh,
+    heart: r.heart,
+    fire: r.fire ?? 0,
+  };
 }
 
 export async function getMyReactionsForTarget(
@@ -36,8 +57,9 @@ export async function toggleReactionVote(
   targetId: string,
   memberId: Id<"members">,
   reaction: ReactionKey,
-  currentCounts: ReactionsCount
+  currentCounts: RawReactionsCount
 ): Promise<ReactionsCount> {
+  const normalized = normalizeReactions(currentCounts);
   const existing = await ctx.db
     .query("reactionVotes")
     .withIndex("by_target_member_reaction", (q) =>
@@ -52,8 +74,8 @@ export async function toggleReactionVote(
   if (existing) {
     await ctx.db.delete(existing._id);
     return {
-      ...currentCounts,
-      [reaction]: Math.max(0, currentCounts[reaction] - 1),
+      ...normalized,
+      [reaction]: Math.max(0, normalized[reaction] - 1),
     };
   }
 
@@ -65,7 +87,7 @@ export async function toggleReactionVote(
   });
 
   return {
-    ...currentCounts,
-    [reaction]: currentCounts[reaction] + 1,
+    ...normalized,
+    [reaction]: normalized[reaction] + 1,
   };
 }

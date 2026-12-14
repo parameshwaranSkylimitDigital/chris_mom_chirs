@@ -2,7 +2,10 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireMemberSession, tryMemberSession } from "./lib/auth";
 import { todayDayKey } from "./lib/crypto";
-import { getMyReactionsForTarget } from "./lib/reactions";
+import {
+  getMyReactionsForTarget,
+  normalizeReactions,
+} from "./lib/reactions";
 
 const reactionsValidator = v.object({
   tree: v.number(),
@@ -10,6 +13,7 @@ const reactionsValidator = v.object({
   gift: v.number(),
   laugh: v.number(),
   heart: v.number(),
+  fire: v.number(),
 });
 
 export const getMyDashboard = query({
@@ -97,7 +101,8 @@ export const getMyDashboard = query({
               v.literal("santa"),
               v.literal("gift"),
               v.literal("laugh"),
-              v.literal("heart")
+              v.literal("heart"),
+              v.literal("fire")
             )
           ),
           createdAt: v.number(),
@@ -244,7 +249,7 @@ export const getMyDashboard = query({
           videoUrl: media.videoUrl,
           proofNote: t.proofNote ?? null,
           reviewNote: t.reviewNote ?? null,
-          reactions: t.reactions,
+          reactions: normalizeReactions(t.reactions),
           myReactions: await getMyReactionsForTarget(
             ctx,
             "task",

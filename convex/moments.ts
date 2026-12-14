@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { requireMemberSession, tryMemberSession } from "./lib/auth";
 import {
   getMyReactionsForTarget,
+  normalizeReactions,
   toggleReactionVote,
 } from "./lib/reactions";
 
@@ -13,6 +14,7 @@ const reactionsValidator = v.object({
   gift: v.number(),
   laugh: v.number(),
   heart: v.number(),
+  fire: v.number(),
 });
 
 const reactionKeyValidator = v.union(
@@ -20,7 +22,8 @@ const reactionKeyValidator = v.union(
   v.literal("santa"),
   v.literal("gift"),
   v.literal("laugh"),
-  v.literal("heart")
+  v.literal("heart"),
+  v.literal("fire")
 );
 
 export const listMoments = query({
@@ -108,7 +111,7 @@ export const listMoments = query({
             videoUrl,
             mediaType,
             videoExpiresAt: m.videoExpiresAt,
-            reactions: m.reactions,
+            reactions: normalizeReactions(m.reactions),
             myReactions: await getMyReactionsForTarget(
               ctx,
               "moment",
@@ -159,7 +162,7 @@ export const createMoment = mutation({
       videoStorageId: args.videoStorageId,
       videoExpiresAt: args.videoStorageId ? now + 24 * 60 * 60 * 1000 : undefined,
       mediaType: args.videoStorageId ? "video" : "image",
-      reactions: { tree: 0, santa: 0, gift: 0, laugh: 0, heart: 0 },
+      reactions: { tree: 0, santa: 0, gift: 0, laugh: 0, heart: 0, fire: 0 },
       createdAt: now,
     });
   },

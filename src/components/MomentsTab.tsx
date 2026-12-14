@@ -390,6 +390,7 @@ export function MomentsTab({
               ["🎁", m.reactions.gift],
               ["😂", m.reactions.laugh],
               ["❤️", m.reactions.heart],
+              ["🔥", m.reactions.fire ?? 0],
             ];
             const activeEmojis = reactionPairs
               .filter(([, count]) => count > 0)
@@ -401,7 +402,8 @@ export function MomentsTab({
               m.reactions.santa +
               m.reactions.gift +
               m.reactions.laugh +
-              m.reactions.heart;
+              m.reactions.heart +
+              (m.reactions.fire ?? 0);
 
             return (
               <button

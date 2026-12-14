@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export type ReactionKey = "tree" | "santa" | "gift" | "laugh" | "heart";
+export type ReactionKey = "tree" | "santa" | "gift" | "laugh" | "heart" | "fire";
 
 export interface ReactionsCount {
   tree: number;
@@ -8,6 +8,7 @@ export interface ReactionsCount {
   gift: number;
   laugh: number;
   heart: number;
+  fire?: number;
 }
 
 const REACTION_ITEMS: Array<{ key: ReactionKey; emoji: string; label: string }> =
@@ -17,6 +18,7 @@ const REACTION_ITEMS: Array<{ key: ReactionKey; emoji: string; label: string }> 
     { key: "gift", emoji: "🎁", label: "Gift" },
     { key: "laugh", emoji: "😂", label: "Laugh" },
     { key: "heart", emoji: "❤️", label: "Love" },
+    { key: "fire", emoji: "🔥", label: "Fire" },
   ];
 
 interface ReactionBarProps {
@@ -78,8 +80,10 @@ export function ReactionBar({
               </span>
             )}
             <span>{emoji}</span>
-            {reactions[key] > 0 && (
-              <span className="tabular-nums opacity-90">{reactions[key]}</span>
+            {(reactions[key] ?? 0) > 0 && (
+              <span className="tabular-nums opacity-90">
+                {reactions[key] ?? 0}
+              </span>
             )}
           </button>
         );

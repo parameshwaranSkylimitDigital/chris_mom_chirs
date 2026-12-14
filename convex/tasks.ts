@@ -6,6 +6,7 @@ import { requireMemberSession, verifyTaskPassword } from "./lib/auth";
 import { todayDayKey } from "./lib/crypto";
 import {
   getMyReactionsForTarget,
+  normalizeReactions,
   toggleReactionVote,
 } from "./lib/reactions";
 
@@ -15,6 +16,7 @@ const EMPTY_REACTIONS = {
   gift: 0,
   laugh: 0,
   heart: 0,
+  fire: 0,
 };
 
 const reactionsValidator = v.object({
@@ -23,6 +25,7 @@ const reactionsValidator = v.object({
   gift: v.number(),
   laugh: v.number(),
   heart: v.number(),
+  fire: v.number(),
 });
 
 const reactionKeyValidator = v.union(
@@ -30,7 +33,8 @@ const reactionKeyValidator = v.union(
   v.literal("santa"),
   v.literal("gift"),
   v.literal("laugh"),
-  v.literal("heart")
+  v.literal("heart"),
+  v.literal("fire")
 );
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -556,7 +560,7 @@ export const getDailyTasksDashboard = query({
           proofUrls: media.proofUrls,
           videoUrl: media.videoUrl,
           proofNote: t.proofNote ?? null,
-          reactions: t.reactions,
+          reactions: normalizeReactions(t.reactions),
           myReactions: await getMyReactionsForTarget(
             ctx,
             "task",

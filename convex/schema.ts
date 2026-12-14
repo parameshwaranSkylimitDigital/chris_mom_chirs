@@ -7,6 +7,7 @@ const reactionsValidator = v.object({
   gift: v.number(),
   laugh: v.number(),
   heart: v.number(),
+  fire: v.optional(v.number()),
 });
 
 export default defineSchema({
@@ -112,7 +113,8 @@ export default defineSchema({
       v.literal("santa"),
       v.literal("gift"),
       v.literal("laugh"),
-      v.literal("heart")
+      v.literal("heart"),
+      v.literal("fire")
     ),
   })
     .index("by_target_member", ["targetType", "targetId", "memberId"])
