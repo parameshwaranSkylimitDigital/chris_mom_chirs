@@ -384,6 +384,18 @@ export function MomentsTab({
         >
           {filteredMoments.map((m, idx) => {
             const isFeatured = idx % 5 === 0;
+            const reactionPairs: Array<[string, number]> = [
+              ["🎄", m.reactions.tree],
+              ["🎅", m.reactions.santa],
+              ["🎁", m.reactions.gift],
+              ["😂", m.reactions.laugh],
+              ["❤️", m.reactions.heart],
+            ];
+            const activeEmojis = reactionPairs
+              .filter(([, count]) => count > 0)
+              .sort((a, b) => b[1] - a[1])
+              .map(([emoji]) => emoji)
+              .join("");
             const totalReactions =
               m.reactions.tree +
               m.reactions.santa +
@@ -428,8 +440,8 @@ export function MomentsTab({
                     {m.authorName}
                   </span>
                   {totalReactions > 0 && (
-                    <span className="shrink-0 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
-                      ❤️ {totalReactions}
+                    <span className="shrink-0 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
+                      {activeEmojis} {totalReactions}
                     </span>
                   )}
                 </div>
