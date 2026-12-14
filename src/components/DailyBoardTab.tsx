@@ -152,10 +152,10 @@ export function DailyBoardTab({
                       </span>
                       {isElf && (
                         <span
-                          className="shrink-0 text-[11px]"
-                          title="Elf Task"
+                          className="badge-emerald inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0 text-[10px] font-semibold leading-4"
+                          title="Anonymous Elf Task"
                         >
-                          · 🧝
+                          🧝 Elf
                         </span>
                       )}
                       <span

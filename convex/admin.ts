@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { requireAdminSession, tryAdminSession } from "./lib/auth";
@@ -476,5 +476,27 @@ export const deleteEvent = mutation({
 
     await ctx.db.delete(event._id);
     return null;
+  },
+});
+
+export const capElfCreditsToThree = internalMutation({
+  args: {},
+  returns: v.object({ updatedCount: v.number() }),
+  handler: async (ctx) => {
+    let updatedCount = 0;
+    for await (const member of ctx.db.query("members")) {
+      const sentAnon = await ctx.db
+        .query("tasks")
+        .withIndex("by_sender_and_type", (q) =>
+          q.eq("senderId", member._id).eq("taskType", "anonymous")
+        )
+        .take(10);
+      const targetCredits = Math.max(0, 3 - sentAnon.length);
+      if (member.creditsRemaining > 3 || member.creditsRemaining !== targetCredits) {
+        await ctx.db.patch(member._id, { creditsRemaining: targetCredits });
+        updatedCount += 1;
+      }
+    }
+    return { updatedCount };
   },
 });
