@@ -60,8 +60,8 @@ export const sendMomTask = mutation({
     }
 
     const title = args.title.trim();
-    if (!title || title.length > 160) {
-      throw new Error("Task must be between 1 and 160 characters");
+    if (!title || title.length > 500) {
+      throw new Error("Task must be between 1 and 500 characters");
     }
 
     const pairing = await ctx.db
@@ -143,8 +143,8 @@ export const sendAnonymousCreditTask = mutation({
     }
 
     const title = args.title.trim();
-    if (!title || title.length > 160) {
-      throw new Error("Task must be between 1 and 160 characters");
+    if (!title || title.length > 500) {
+      throw new Error("Task must be between 1 and 500 characters");
     }
 
     const dayKey = todayDayKey();

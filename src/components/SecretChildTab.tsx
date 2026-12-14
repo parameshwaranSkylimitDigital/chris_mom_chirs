@@ -371,7 +371,7 @@ export function SecretChildTab({
                 name="mom-task-title"
                 autoComplete="off"
                 required
-                maxLength={160}
+                maxLength={500}
                 value={taskTitle}
                 onChange={(e) => setTaskTitle(e.target.value)}
                 placeholder="Write a fun task..."
@@ -593,7 +593,7 @@ export function SecretChildTab({
                   name="elf-task-title"
                   autoComplete="off"
                   required
-                  maxLength={160}
+                  maxLength={500}
                   value={elfTitle}
                   onChange={(e) => setElfTitle(e.target.value)}
                   placeholder="Write an anonymous task..."
