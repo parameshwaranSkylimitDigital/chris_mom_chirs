@@ -418,7 +418,16 @@ export const deleteEvent = mutation({
     for await (const moment of ctx.db
       .query("moments")
       .withIndex("by_event", (q) => q.eq("eventId", event._id))) {
-      preservedMomentStorageIds.add(moment.storageId);
+      if (moment.storageId) {
+        preservedMomentStorageIds.add(moment.storageId);
+      }
+      if (moment.videoStorageId) {
+        try {
+          await ctx.storage.delete(moment.videoStorageId);
+        } catch {
+          // ignore
+        }
+      }
       for await (const rv of ctx.db
         .query("reactionVotes")
         .withIndex("by_target_member", (q) =>
@@ -427,7 +436,11 @@ export const deleteEvent = mutation({
         await ctx.db.delete(rv._id);
       }
       if (!moment.deletedAt) {
-        await ctx.db.patch(moment._id, { deletedAt: Date.now() });
+        await ctx.db.patch(moment._id, {
+          deletedAt: Date.now(),
+          videoStorageId: undefined,
+          videoExpiresAt: undefined,
+        });
       }
     }
 
@@ -444,11 +457,23 @@ export const deleteEvent = mutation({
           )) {
           await ctx.db.delete(rv._id);
         }
-        if (
-          task.proofStorageId &&
-          !preservedMomentStorageIds.has(task.proofStorageId)
-        ) {
-          await ctx.storage.delete(task.proofStorageId);
+        const taskImageIds =
+          task.proofStorageIds && task.proofStorageIds.length > 0
+            ? task.proofStorageIds
+            : task.proofStorageId
+              ? [task.proofStorageId]
+              : [];
+        for (const imgId of taskImageIds) {
+          if (!preservedMomentStorageIds.has(imgId)) {
+            await ctx.storage.delete(imgId);
+          }
+        }
+        if (task.videoStorageId) {
+          try {
+            await ctx.storage.delete(task.videoStorageId);
+          } catch {
+            // ignore
+          }
         }
         await ctx.db.delete(task._id);
       }

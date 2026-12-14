@@ -1,5 +1,6 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { requireMemberSession, verifyTaskPassword } from "./lib/auth";
 import { todayDayKey } from "./lib/crypto";
@@ -31,6 +32,39 @@ const reactionKeyValidator = v.union(
   v.literal("laugh"),
   v.literal("heart")
 );
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+async function resolveTaskMedia(
+  ctx: QueryCtx,
+  t: {
+    proofStorageId?: Id<"_storage">;
+    proofStorageIds?: Id<"_storage">[];
+    videoStorageId?: Id<"_storage">;
+    videoExpiresAt?: number;
+  }
+) {
+  const imageIds =
+    t.proofStorageIds && t.proofStorageIds.length > 0
+      ? t.proofStorageIds
+      : t.proofStorageId
+        ? [t.proofStorageId]
+        : [];
+  const urls = await Promise.all(imageIds.map((id) => ctx.storage.getUrl(id)));
+  const proofUrls = urls.filter((u): u is string => Boolean(u));
+  const videoActive =
+    Boolean(t.videoStorageId) &&
+    (!t.videoExpiresAt || t.videoExpiresAt > Date.now());
+  const videoUrl =
+    videoActive && t.videoStorageId
+      ? await ctx.storage.getUrl(t.videoStorageId)
+      : null;
+  return {
+    proofUrl: proofUrls[0] ?? null,
+    proofUrls,
+    videoUrl,
+  };
+}
 
 export const generateUploadUrl = mutation({
   args: { sessionToken: v.string() },
@@ -213,6 +247,8 @@ export const completeTask = mutation({
     sessionToken: v.string(),
     taskId: v.id("tasks"),
     proofStorageId: v.optional(v.id("_storage")),
+    proofStorageIds: v.optional(v.array(v.id("_storage"))),
+    videoStorageId: v.optional(v.id("_storage")),
     proofNote: v.optional(v.string()),
   },
   returns: v.null(),
@@ -224,32 +260,63 @@ export const completeTask = mutation({
     }
 
     const cleanedNote = args.proofNote?.trim() || undefined;
+    const rawImageIds =
+      args.proofStorageIds && args.proofStorageIds.length > 0
+        ? args.proofStorageIds
+        : args.proofStorageId
+          ? [args.proofStorageId]
+          : [];
+    const imageIds = rawImageIds.slice(0, 4);
+    const now = Date.now();
+    const videoExpiresAt = args.videoStorageId ? now + ONE_DAY_MS : undefined;
+
+    const postMediaToMoments = async () => {
+      const captionText = (
+        cleanedNote ? `${task.title} — ${cleanedNote}` : task.title
+      ).slice(0, 200);
+
+      for (const imgId of imageIds) {
+        await ctx.db.insert("moments", {
+          eventId: task.eventId,
+          authorId: member._id,
+          caption: captionText,
+          storageId: imgId,
+          mediaType: "image",
+          reactions: EMPTY_REACTIONS,
+          createdAt: now,
+        });
+      }
+
+      if (args.videoStorageId) {
+        await ctx.db.insert("moments", {
+          eventId: task.eventId,
+          authorId: member._id,
+          caption: captionText,
+          videoStorageId: args.videoStorageId,
+          videoExpiresAt,
+          mediaType: "video",
+          reactions: EMPTY_REACTIONS,
+          createdAt: now,
+        });
+      }
+    };
 
     if (task.taskType === "mom") {
-      if (!args.proofStorageId && !cleanedNote) {
+      if (imageIds.length === 0 && !args.videoStorageId && !cleanedNote) {
         throw new Error(
-          "Please attach a proof photo or note before submitting for Mom's review"
+          "Please attach a proof photo, video, or note before submitting for Mom's review"
         );
       }
       await ctx.db.patch(task._id, {
         status: "in_review",
-        proofStorageId: args.proofStorageId,
+        proofStorageId: imageIds[0],
+        proofStorageIds: imageIds.length > 0 ? imageIds : undefined,
+        videoStorageId: args.videoStorageId,
+        videoExpiresAt,
         proofNote: cleanedNote,
         reviewNote: undefined,
       });
-      if (args.proofStorageId) {
-        const captionText = cleanedNote
-          ? `${task.title} — ${cleanedNote}`
-          : task.title;
-        await ctx.db.insert("moments", {
-          eventId: task.eventId,
-          authorId: member._id,
-          caption: captionText.slice(0, 200),
-          storageId: args.proofStorageId,
-          reactions: EMPTY_REACTIONS,
-          createdAt: Date.now(),
-        });
-      }
+      await postMediaToMoments();
       await ctx.scheduler.runAfter(0, internal.pushNode.sendPushToMember, {
         memberId: task.senderId,
         title: "👀 Proof Submitted for Review!",
@@ -262,23 +329,14 @@ export const completeTask = mutation({
 
     await ctx.db.patch(task._id, {
       status: "done",
-      proofStorageId: args.proofStorageId,
+      proofStorageId: imageIds[0],
+      proofStorageIds: imageIds.length > 0 ? imageIds : undefined,
+      videoStorageId: args.videoStorageId,
+      videoExpiresAt,
       proofNote: cleanedNote,
-      completedAt: Date.now(),
+      completedAt: now,
     });
-    if (args.proofStorageId) {
-      const captionText = cleanedNote
-        ? `${task.title} — ${cleanedNote}`
-        : task.title;
-      await ctx.db.insert("moments", {
-        eventId: task.eventId,
-        authorId: member._id,
-        caption: captionText.slice(0, 200),
-        storageId: args.proofStorageId,
-        reactions: EMPTY_REACTIONS,
-        createdAt: Date.now(),
-      });
-    }
+    await postMediaToMoments();
 
     return null;
   },
@@ -422,6 +480,8 @@ export const getDailyTasksDashboard = query({
           v.literal("skipped")
         ),
         proofUrl: v.union(v.null(), v.string()),
+        proofUrls: v.array(v.string()),
+        videoUrl: v.union(v.null(), v.string()),
         proofNote: v.union(v.null(), v.string()),
         reactions: reactionsValidator,
         myReactions: v.array(reactionKeyValidator),
@@ -483,6 +543,7 @@ export const getDailyTasksDashboard = query({
     const tasks = await Promise.all(
       dayTasks.map(async (t) => {
         const receiver = memberMap.get(t.receiverId);
+        const media = await resolveTaskMedia(ctx, t);
         return {
           _id: t._id,
           receiverId: t.receiverId,
@@ -491,9 +552,9 @@ export const getDailyTasksDashboard = query({
           taskType: t.taskType,
           title: t.title,
           status: t.status,
-          proofUrl: t.proofStorageId
-            ? await ctx.storage.getUrl(t.proofStorageId)
-            : null,
+          proofUrl: media.proofUrl,
+          proofUrls: media.proofUrls,
+          videoUrl: media.videoUrl,
           proofNote: t.proofNote ?? null,
           reactions: t.reactions,
           myReactions: await getMyReactionsForTarget(
@@ -508,5 +569,59 @@ export const getDailyTasksDashboard = query({
     );
 
     return { dayKey, memberBadges, tasks };
+  },
+});
+
+export const cleanupExpiredVideos = internalMutation({
+  args: {},
+  returns: v.object({ deletedCount: v.number() }),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const deletedStorageIds = new Set<string>();
+
+    for await (const task of ctx.db.query("tasks")) {
+      if (
+        task.videoStorageId &&
+        task.videoExpiresAt &&
+        task.videoExpiresAt <= now
+      ) {
+        if (!deletedStorageIds.has(task.videoStorageId)) {
+          deletedStorageIds.add(task.videoStorageId);
+          try {
+            await ctx.storage.delete(task.videoStorageId);
+          } catch {
+            // Storage object may already be removed
+          }
+        }
+        await ctx.db.patch(task._id, {
+          videoStorageId: undefined,
+          videoExpiresAt: undefined,
+        });
+      }
+    }
+
+    for await (const moment of ctx.db.query("moments")) {
+      if (
+        moment.videoStorageId &&
+        moment.videoExpiresAt &&
+        moment.videoExpiresAt <= now
+      ) {
+        if (!deletedStorageIds.has(moment.videoStorageId)) {
+          deletedStorageIds.add(moment.videoStorageId);
+          try {
+            await ctx.storage.delete(moment.videoStorageId);
+          } catch {
+            // Storage object may already be removed
+          }
+        }
+        await ctx.db.patch(moment._id, {
+          videoStorageId: undefined,
+          videoExpiresAt: undefined,
+          deletedAt: moment.storageId ? moment.deletedAt : now,
+        });
+      }
+    }
+
+    return { deletedCount: deletedStorageIds.size };
   },
 });

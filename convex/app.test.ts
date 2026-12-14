@@ -155,7 +155,7 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
         sessionToken: childSession.sessionToken,
         taskId: task1Id,
       })
-    ).rejects.toThrow(/attach a proof photo or note/);
+    ).rejects.toThrow(/attach a proof photo, video, or note/);
 
     await t.mutation(api.tasks.completeTask, {
       sessionToken: childSession.sessionToken,

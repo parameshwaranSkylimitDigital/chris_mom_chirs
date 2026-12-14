@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useMutation } from "convex/react";
 import {
   Camera,
@@ -19,7 +19,7 @@ import {
   type ReactionsCount,
 } from "./ReactionBar";
 import { ImageLightbox } from "./ImageLightbox";
-import { ImageDropzone } from "./ImageDropzone";
+import { MediaProofPicker, TaskMediaDisplay } from "./MediaProofPicker";
 
 const ChristmasScene3D = lazy(() =>
   import("./ChristmasScene3D").then((m) => ({
@@ -34,6 +34,8 @@ export interface IncomingTaskItem {
   title: string;
   status: "pending" | "in_review" | "done" | "skipped";
   proofUrl: string | null;
+  proofUrls?: string[];
+  videoUrl?: string | null;
   proofNote: string | null;
   reviewNote: string | null;
   reactions: ReactionsCount;
@@ -57,8 +59,8 @@ export function IncomingTasksTab({
 
   const [activeTaskId, setActiveTaskId] = useState<Id<"tasks"> | null>(null);
   const [note, setNote] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [images, setImages] = useState<File[]>([]);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   const [showCompleted, setShowCompleted] = useState(false);
   const [lightbox, setLightbox] = useState<{
     url: string;
@@ -67,35 +69,44 @@ export function IncomingTasksTab({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
   async function handleComplete(taskId: Id<"tasks">) {
     setError(null);
     setBusy(true);
     try {
-      let proofStorageId: Id<"_storage"> | undefined;
-      if (file) {
-        proofStorageId = await uploadCompressedImage(file, () =>
+      const proofStorageIds: Id<"_storage">[] = [];
+      for (const img of images) {
+        const sid = await uploadCompressedImage(img, () =>
           generateUploadUrl({ sessionToken })
         );
+        proofStorageIds.push(sid);
       }
+
+      let videoStorageId: Id<"_storage"> | undefined;
+      if (videoFile) {
+        const uploadUrl = await generateUploadUrl({ sessionToken });
+        const res = await fetch(uploadUrl, {
+          method: "POST",
+          headers: { "Content-Type": videoFile.type || "video/webm" },
+          body: videoFile,
+        });
+        if (!res.ok) {
+          throw new Error("Video upload failed");
+        }
+        const json = (await res.json()) as { storageId: Id<"_storage"> };
+        videoStorageId = json.storageId;
+      }
+
       await completeTask({
         sessionToken,
         taskId,
-        proofStorageId,
+        proofStorageIds: proofStorageIds.length > 0 ? proofStorageIds : undefined,
+        videoStorageId,
         proofNote: note || undefined,
       });
       setActiveTaskId(null);
       setNote("");
-      setFile(null);
+      setImages([]);
+      setVideoFile(null);
     } catch (err) {
       setError(formatErrorMessage(err, "Could not submit task"));
     } finally {
@@ -198,19 +209,13 @@ export function IncomingTasksTab({
                       &ldquo;{t.proofNote}&rdquo;
                     </p>
                   )}
-                  {t.proofUrl && (
-                    <img
-                      src={t.proofUrl}
-                      alt="Submitted proof"
-                      onClick={() =>
-                        setLightbox({
-                          url: t.proofUrl!,
-                          caption: t.proofNote || t.title,
-                        })
-                      }
-                      className="max-h-44 w-full cursor-zoom-in rounded-xl border border-[var(--subcard-border)] object-cover"
-                    />
-                  )}
+                  <TaskMediaDisplay
+                    proofUrls={t.proofUrls}
+                    proofUrl={t.proofUrl}
+                    videoUrl={t.videoUrl}
+                    caption={t.proofNote || t.title}
+                    onZoom={(url, caption) => setLightbox({ url, caption })}
+                  />
                 </div>
               ) : activeTaskId === t._id ? (
                 <div className="festive-subcard mt-2.5 space-y-2 rounded-xl border p-2.5">
@@ -220,22 +225,17 @@ export function IncomingTasksTab({
                     onChange={(e) => setNote(e.target.value)}
                     placeholder={
                       t.taskType === "mom"
-                        ? "Proof note (required if no photo)..."
+                        ? "Proof note (required if no photo/video)..."
                         : "Optional note..."
                     }
                     className="theme-input h-9 w-full rounded-lg border px-2.5 text-xs"
                   />
 
-                  <ImageDropzone
-                    file={file}
-                    previewUrl={previewUrl}
-                    onChange={setFile}
-                    label={
-                      t.taskType === "mom"
-                        ? "Tap or drop proof photo (or add note)"
-                        : "Tap or drop proof photo (optional)"
-                    }
-                    compact
+                  <MediaProofPicker
+                    images={images}
+                    onImagesChange={setImages}
+                    video={videoFile}
+                    onVideoChange={setVideoFile}
                   />
 
                   <div className="flex gap-2">
@@ -255,7 +255,8 @@ export function IncomingTasksTab({
                       type="button"
                       onClick={() => {
                         setActiveTaskId(null);
-                        setFile(null);
+                        setImages([]);
+                        setVideoFile(null);
                         setNote("");
                         setError(null);
                       }}
@@ -356,19 +357,13 @@ export function IncomingTasksTab({
                       &ldquo;{t.proofNote}&rdquo;
                     </p>
                   )}
-                  {t.proofUrl && (
-                    <img
-                      src={t.proofUrl}
-                      alt="Task proof"
-                      onClick={() =>
-                        setLightbox({
-                          url: t.proofUrl!,
-                          caption: t.proofNote || t.title,
-                        })
-                      }
-                      className="mt-2 max-h-44 w-full cursor-zoom-in rounded-xl border border-[var(--subcard-border)] object-cover"
-                    />
-                  )}
+                  <TaskMediaDisplay
+                    proofUrls={t.proofUrls}
+                    proofUrl={t.proofUrl}
+                    videoUrl={t.videoUrl}
+                    caption={t.proofNote || t.title}
+                    onZoom={(url, caption) => setLightbox({ url, caption })}
+                  />
                   <div className="mt-1.5">
                     <ReactionBar
                       reactions={t.reactions}

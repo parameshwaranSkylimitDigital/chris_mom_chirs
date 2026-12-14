@@ -5,6 +5,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { formatFriendlyDay, shiftIsoDay, todayIsoDay } from "../lib/dates";
 import { ReactionBar } from "./ReactionBar";
 import { ImageLightbox } from "./ImageLightbox";
+import { TaskMediaDisplay } from "./MediaProofPicker";
 
 interface DailyBoardTabProps {
   sessionToken: string;
@@ -170,25 +171,15 @@ export function DailyBoardTab({
                       {task.title}
                     </p>
 
-                    {task.proofUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLightboxImage({
-                            url: task.proofUrl!,
-                            caption: `${task.receiverName}: ${task.title}`,
-                          })
-                        }
-                        className="mt-2 block w-full overflow-hidden rounded-xl border border-[var(--subcard-border)]"
-                      >
-                        <img
-                          src={task.proofUrl}
-                          alt={`Proof from ${task.receiverName}`}
-                          className="max-h-56 w-full object-cover"
-                          loading="lazy"
-                        />
-                      </button>
-                    )}
+                    <TaskMediaDisplay
+                      proofUrls={task.proofUrls}
+                      proofUrl={task.proofUrl}
+                      videoUrl={task.videoUrl}
+                      caption={`${task.receiverName}: ${task.title}`}
+                      onZoom={(url, caption) =>
+                        setLightboxImage({ url, caption })
+                      }
+                    />
 
                     {task.proofNote && (
                       <p className="text-theme-secondary mt-1.5 break-words [overflow-wrap:anywhere] border-l-2 border-[var(--card-border)] pl-2.5 text-xs italic">

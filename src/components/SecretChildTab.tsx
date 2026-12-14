@@ -20,6 +20,7 @@ import { formatErrorMessage } from "../lib/errors";
 import { formatFriendlyDay } from "../lib/dates";
 import { GlossyGiftBoxVector, PineTreeVector } from "./ChristmasVectors";
 import { ImageLightbox } from "./ImageLightbox";
+import { TaskMediaDisplay } from "./MediaProofPicker";
 import { SearchableSelect } from "./SearchableSelect";
 
 const ChristmasScene3D = lazy(() =>
@@ -40,6 +41,8 @@ export interface ChildTaskReviewItem {
   title: string;
   status: "pending" | "in_review" | "done" | "skipped";
   proofUrl: string | null;
+  proofUrls?: string[];
+  videoUrl?: string | null;
   proofNote: string | null;
   reviewNote: string | null;
 }
@@ -453,19 +456,13 @@ export function SecretChildTab({
                   &ldquo;{t.proofNote}&rdquo;
                 </p>
               )}
-              {t.proofUrl && (
-                <img
-                  src={t.proofUrl}
-                  alt="Submitted proof"
-                  onClick={() =>
-                    setLightbox({
-                      url: t.proofUrl!,
-                      caption: t.proofNote || t.title,
-                    })
-                  }
-                  className="max-h-48 cursor-zoom-in rounded-xl border border-[var(--subcard-border)] object-cover"
-                />
-              )}
+              <TaskMediaDisplay
+                proofUrls={t.proofUrls}
+                proofUrl={t.proofUrl}
+                videoUrl={t.videoUrl}
+                caption={t.proofNote || t.title}
+                onZoom={(url, caption) => setLightbox({ url, caption })}
+              />
 
               {redoTaskId === t._id ? (
                 <div className="space-y-2 pt-1">

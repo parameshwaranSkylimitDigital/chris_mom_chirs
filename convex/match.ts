@@ -67,6 +67,8 @@ export const getMyDashboard = query({
             v.literal("skipped")
           ),
           proofUrl: v.union(v.null(), v.string()),
+          proofUrls: v.array(v.string()),
+          videoUrl: v.union(v.null(), v.string()),
           proofNote: v.union(v.null(), v.string()),
           reviewNote: v.union(v.null(), v.string()),
         })
@@ -84,6 +86,8 @@ export const getMyDashboard = query({
             v.literal("skipped")
           ),
           proofUrl: v.union(v.null(), v.string()),
+          proofUrls: v.array(v.string()),
+          videoUrl: v.union(v.null(), v.string()),
           proofNote: v.union(v.null(), v.string()),
           reviewNote: v.union(v.null(), v.string()),
           reactions: reactionsValidator,
@@ -178,18 +182,46 @@ export const getMyDashboard = query({
             .take(50)
         : [];
 
+    const resolveMedia = async (t: (typeof incomingTasksRaw)[number]) => {
+      const imageIds =
+        t.proofStorageIds && t.proofStorageIds.length > 0
+          ? t.proofStorageIds
+          : t.proofStorageId
+            ? [t.proofStorageId]
+            : [];
+      const urls = await Promise.all(
+        imageIds.map((id) => ctx.storage.getUrl(id))
+      );
+      const proofUrls = urls.filter((u): u is string => Boolean(u));
+      const videoActive =
+        Boolean(t.videoStorageId) &&
+        (!t.videoExpiresAt || t.videoExpiresAt > Date.now());
+      const videoUrl =
+        videoActive && t.videoStorageId
+          ? await ctx.storage.getUrl(t.videoStorageId)
+          : null;
+      return {
+        proofUrl: proofUrls[0] ?? null,
+        proofUrls,
+        videoUrl,
+      };
+    };
+
     const myChildTasks = await Promise.all(
-      myChildTasksRaw.map(async (t) => ({
-        _id: t._id,
-        dayKey: t.dayKey,
-        title: t.title,
-        status: t.status,
-        proofUrl: t.proofStorageId
-          ? await ctx.storage.getUrl(t.proofStorageId)
-          : null,
-        proofNote: t.proofNote ?? null,
-        reviewNote: t.reviewNote ?? null,
-      }))
+      myChildTasksRaw.map(async (t) => {
+        const media = await resolveMedia(t);
+        return {
+          _id: t._id,
+          dayKey: t.dayKey,
+          title: t.title,
+          status: t.status,
+          proofUrl: media.proofUrl,
+          proofUrls: media.proofUrls,
+          videoUrl: media.videoUrl,
+          proofNote: t.proofNote ?? null,
+          reviewNote: t.reviewNote ?? null,
+        };
+      })
     );
 
     const incomingTasksRaw = await ctx.db
@@ -199,26 +231,29 @@ export const getMyDashboard = query({
       .take(50);
 
     const myIncomingTasks = await Promise.all(
-      incomingTasksRaw.map(async (t) => ({
-        _id: t._id,
-        taskType: t.taskType,
-        dayKey: t.dayKey,
-        title: t.title,
-        status: t.status,
-        proofUrl: t.proofStorageId
-          ? await ctx.storage.getUrl(t.proofStorageId)
-          : null,
-        proofNote: t.proofNote ?? null,
-        reviewNote: t.reviewNote ?? null,
-        reactions: t.reactions,
-        myReactions: await getMyReactionsForTarget(
-          ctx,
-          "task",
-          t._id,
-          member._id
-        ),
-        createdAt: t.createdAt,
-      }))
+      incomingTasksRaw.map(async (t) => {
+        const media = await resolveMedia(t);
+        return {
+          _id: t._id,
+          taskType: t.taskType,
+          dayKey: t.dayKey,
+          title: t.title,
+          status: t.status,
+          proofUrl: media.proofUrl,
+          proofUrls: media.proofUrls,
+          videoUrl: media.videoUrl,
+          proofNote: t.proofNote ?? null,
+          reviewNote: t.reviewNote ?? null,
+          reactions: t.reactions,
+          myReactions: await getMyReactionsForTarget(
+            ctx,
+            "task",
+            t._id,
+            member._id
+          ),
+          createdAt: t.createdAt,
+        };
+      })
     );
 
     return {

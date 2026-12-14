@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, usePaginatedQuery } from "convex/react";
-import { Pause, Play, Plus, Upload, X } from "lucide-react";
+import { Pause, Play, Plus, Upload, Video, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { uploadCompressedImage } from "../lib/imageCompression";
 import { formatErrorMessage } from "../lib/errors";
 import { formatRelativeTime } from "../lib/dates";
 import { ReactionBar } from "./ReactionBar";
 import { ImageDropzone } from "./ImageDropzone";
+import { VideoRecorderModal } from "./VideoRecorderModal";
 
 interface MomentsTabProps {
   sessionToken: string;
@@ -36,7 +37,11 @@ export function MomentsTab({
   const [isHovering, setIsHovering] = useState(false);
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [recorderOpen, setRecorderOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const videoFallbackRef = useRef<HTMLInputElement>(null);
   const [locationFilter, setLocationFilter] = useState<number | "all">("all");
   const [selectedMomentId, setSelectedMomentId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -55,6 +60,16 @@ export function MomentsTab({
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  useEffect(() => {
+    if (!videoFile) {
+      setVideoPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(videoFile);
+    setVideoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [videoFile]);
 
   // Auto-fetch next page when sentinel scrolls into view
   useEffect(() => {
@@ -116,20 +131,38 @@ export function MomentsTab({
 
   async function handlePost(e: FormEvent) {
     e.preventDefault();
-    if (!file) {
-      setError("Please select a photo to share");
+    if (!file && !videoFile) {
+      setError("Please select a photo or video to share");
       return;
     }
     setError(null);
     setToast(null);
     setBusy(true);
     try {
-      const storageId = await uploadCompressedImage(file, () =>
-        generateUploadUrl({ sessionToken })
-      );
-      await createMoment({ sessionToken, storageId, caption });
+      if (videoFile) {
+        if (videoFile.size > 25 * 1024 * 1024) {
+          throw new Error("Video must be under 25 MB");
+        }
+        const uploadUrl = await generateUploadUrl({ sessionToken });
+        const res = await fetch(uploadUrl, {
+          method: "POST",
+          headers: { "Content-Type": videoFile.type || "video/webm" },
+          body: videoFile,
+        });
+        if (!res.ok) throw new Error("Video upload failed");
+        const { storageId } = (await res.json()) as {
+          storageId: Parameters<typeof createMoment>[0]["videoStorageId"];
+        };
+        await createMoment({ sessionToken, videoStorageId: storageId, caption });
+      } else if (file) {
+        const storageId = await uploadCompressedImage(file, () =>
+          generateUploadUrl({ sessionToken })
+        );
+        await createMoment({ sessionToken, storageId, caption });
+      }
       setCaption("");
       setFile(null);
+      setVideoFile(null);
       setComposerOpen(false);
       setToast("Posted to all offices! 🎄");
     } catch (err) {
@@ -226,13 +259,49 @@ export function MomentsTab({
           onSubmit={handlePost}
           className="festive-card shrink-0 space-y-2.5 rounded-2xl border p-3.5 shadow-sm"
         >
-          <ImageDropzone
-            file={file}
-            previewUrl={previewUrl}
-            onChange={setFile}
-            label="Tap or drop a festive photo"
-            compact
-          />
+          {videoPreviewUrl ? (
+            <div className="relative overflow-hidden rounded-xl border border-[var(--subcard-border)] bg-black">
+              <video
+                src={videoPreviewUrl}
+                controls
+                playsInline
+                className="max-h-40 w-full object-contain"
+              />
+              <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
+                <span>⏳ Video auto-deletes after 24h</span>
+                <button
+                  type="button"
+                  onClick={() => setVideoFile(null)}
+                  className="font-semibold text-red-400 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <ImageDropzone
+                file={file}
+                previewUrl={previewUrl}
+                onChange={(f) => {
+                  setFile(f);
+                  if (f) setVideoFile(null);
+                }}
+                label="Tap or drop a festive photo"
+                compact
+              />
+              {!file && (
+                <button
+                  type="button"
+                  onClick={() => setRecorderOpen(true)}
+                  className="theme-pill inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-1.5 text-[11px] font-semibold"
+                >
+                  <Video className="h-3.5 w-3.5 text-emerald-400" />
+                  Or Record 24h Video
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
@@ -251,7 +320,7 @@ export function MomentsTab({
             </div>
             <button
               type="submit"
-              disabled={busy || !file}
+              disabled={busy || (!file && !videoFile)}
               className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
@@ -307,13 +376,28 @@ export function MomentsTab({
                   isFeatured ? "col-span-2 aspect-video" : "aspect-square"
                 }`}
               >
-                {m.imageUrl && (
-                  <img
-                    src={m.imageUrl}
-                    alt={m.caption}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                  />
+                {m.mediaType === "video" && m.videoUrl ? (
+                  <>
+                    <video
+                      src={m.videoUrl}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-xs">
+                      <Play className="h-2.5 w-2.5 fill-current" /> 24h
+                    </span>
+                  </>
+                ) : (
+                  m.imageUrl && (
+                    <img
+                      src={m.imageUrl}
+                      alt={m.caption}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                    />
+                  )
                 )}
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/75 via-black/25 to-transparent px-2.5 pb-2 pt-6">
                   <span className="truncate text-[11px] font-semibold text-white">
@@ -382,12 +466,48 @@ export function MomentsTab({
               </button>
             </div>
 
-            <ImageDropzone
-              file={file}
-              previewUrl={previewUrl}
-              onChange={setFile}
-              label="Tap to take or choose a photo"
-            />
+            {videoPreviewUrl ? (
+              <div className="relative overflow-hidden rounded-xl border border-[var(--subcard-border)] bg-black">
+                <video
+                  src={videoPreviewUrl}
+                  controls
+                  playsInline
+                  className="max-h-48 w-full object-contain"
+                />
+                <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
+                  <span>⏳ Video auto-deletes after 24h</span>
+                  <button
+                    type="button"
+                    onClick={() => setVideoFile(null)}
+                    className="font-semibold text-red-400 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <ImageDropzone
+                  file={file}
+                  previewUrl={previewUrl}
+                  onChange={(f) => {
+                    setFile(f);
+                    if (f) setVideoFile(null);
+                  }}
+                  label="Tap to take or choose a photo"
+                />
+                {!file && (
+                  <button
+                    type="button"
+                    onClick={() => setRecorderOpen(true)}
+                    className="theme-pill inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-2 text-xs font-semibold"
+                  >
+                    <Video className="h-3.5 w-3.5 text-emerald-400" />
+                    Or Record 24h Video
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="relative">
               <input
@@ -406,7 +526,7 @@ export function MomentsTab({
 
             <button
               type="submit"
-              disabled={busy || !file}
+              disabled={busy || (!file && !videoFile)}
               className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
@@ -460,14 +580,29 @@ export function MomentsTab({
               </button>
             </div>
 
-            {selectedMoment.imageUrl && (
-              <div className="bg-black/40">
-                <img
-                  src={selectedMoment.imageUrl}
-                  alt={selectedMoment.caption}
+            {selectedMoment.mediaType === "video" && selectedMoment.videoUrl ? (
+              <div className="bg-black">
+                <video
+                  src={selectedMoment.videoUrl}
+                  controls
+                  autoPlay
+                  playsInline
                   className="max-h-[60vh] w-full object-contain"
                 />
+                <div className="bg-black/80 px-3.5 py-1 text-[10px] text-amber-300">
+                  ⏳ Video auto-deletes after 24h to save storage
+                </div>
               </div>
+            ) : (
+              selectedMoment.imageUrl && (
+                <div className="bg-black/40">
+                  <img
+                    src={selectedMoment.imageUrl}
+                    alt={selectedMoment.caption}
+                    className="max-h-[60vh] w-full object-contain"
+                  />
+                </div>
+              )
             )}
 
             <div className="space-y-2 px-3.5 py-3">
@@ -495,6 +630,31 @@ export function MomentsTab({
           </div>
         </div>
       )}
+      <input
+        ref={videoFallbackRef}
+        type="file"
+        accept="video/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) {
+            setFile(null);
+            setVideoFile(picked);
+          }
+          e.target.value = "";
+        }}
+      />
+
+      <VideoRecorderModal
+        open={recorderOpen}
+        onCapture={(f) => {
+          setFile(null);
+          setVideoFile(f);
+        }}
+        onClose={() => setRecorderOpen(false)}
+        onFallbackInput={() => videoFallbackRef.current?.click()}
+      />
     </div>
   );
 }

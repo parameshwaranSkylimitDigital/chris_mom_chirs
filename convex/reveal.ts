@@ -236,6 +236,7 @@ export const getRevealBoard = query({
       .take(40);
 
     for (const mom of moments) {
+      if (!mom.storageId || mom.deletedAt) continue;
       const url = await ctx.storage.getUrl(mom.storageId);
       if (url) {
         const author = memberMap.get(mom.authorId);

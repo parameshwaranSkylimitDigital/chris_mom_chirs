@@ -36,6 +36,9 @@ export const listMoments = query({
         authorLocationIndex: v.number(),
         caption: v.string(),
         imageUrl: v.union(v.null(), v.string()),
+        videoUrl: v.union(v.null(), v.string()),
+        mediaType: v.union(v.literal("image"), v.literal("video")),
+        videoExpiresAt: v.optional(v.number()),
         reactions: reactionsValidator,
         myReactions: v.array(reactionKeyValidator),
         createdAt: v.number(),
@@ -71,27 +74,50 @@ export const listMoments = query({
       .order("desc")
       .paginate(args.paginationOpts);
 
+    const now = Date.now();
     const page = await Promise.all(
       paginated.page
         .filter((m) => !m.deletedAt)
+        .filter(
+          (m) =>
+            m.storageId ||
+            (m.videoStorageId && (!m.videoExpiresAt || m.videoExpiresAt > now))
+        )
         .map(async (m) => {
-        const author = memberMap.get(m.authorId);
-        return {
-          _id: m._id,
-          authorName: author?.name ?? "Teammate",
-          authorLocationIndex: author?.locationIndex ?? 0,
-          caption: m.caption,
-          imageUrl: await ctx.storage.getUrl(m.storageId),
-          reactions: m.reactions,
-          myReactions: await getMyReactionsForTarget(
-            ctx,
-            "moment",
-            m._id,
-            member._id
-          ),
-          createdAt: m.createdAt,
-        };
-      })
+          const author = memberMap.get(m.authorId);
+          const imageUrl = m.storageId
+            ? await ctx.storage.getUrl(m.storageId)
+            : null;
+          const videoActive =
+            Boolean(m.videoStorageId) &&
+            (!m.videoExpiresAt || m.videoExpiresAt > now);
+          const videoUrl =
+            videoActive && m.videoStorageId
+              ? await ctx.storage.getUrl(m.videoStorageId)
+              : null;
+          const mediaType: "image" | "video" =
+            m.mediaType === "video" || (!imageUrl && Boolean(videoUrl))
+              ? "video"
+              : "image";
+          return {
+            _id: m._id,
+            authorName: author?.name ?? "Teammate",
+            authorLocationIndex: author?.locationIndex ?? 0,
+            caption: m.caption,
+            imageUrl,
+            videoUrl,
+            mediaType,
+            videoExpiresAt: m.videoExpiresAt,
+            reactions: m.reactions,
+            myReactions: await getMyReactionsForTarget(
+              ctx,
+              "moment",
+              m._id,
+              member._id
+            ),
+            createdAt: m.createdAt,
+          };
+        })
     );
 
     return {
@@ -104,7 +130,8 @@ export const listMoments = query({
 export const createMoment = mutation({
   args: {
     sessionToken: v.string(),
-    storageId: v.id("_storage"),
+    storageId: v.optional(v.id("_storage")),
+    videoStorageId: v.optional(v.id("_storage")),
     caption: v.string(),
   },
   returns: v.id("moments"),
@@ -114,18 +141,26 @@ export const createMoment = mutation({
       args.sessionToken
     );
 
+    if (!args.storageId && !args.videoStorageId) {
+      throw new Error("Please attach a photo or video");
+    }
+
     const caption = args.caption.trim();
     if (!caption || caption.length > 200) {
       throw new Error("Caption must be between 1 and 200 characters");
     }
 
+    const now = Date.now();
     return await ctx.db.insert("moments", {
       eventId: event._id,
       authorId: member._id,
       caption,
       storageId: args.storageId,
+      videoStorageId: args.videoStorageId,
+      videoExpiresAt: args.videoStorageId ? now + 24 * 60 * 60 * 1000 : undefined,
+      mediaType: args.videoStorageId ? "video" : "image",
       reactions: { tree: 0, santa: 0, gift: 0, laugh: 0, heart: 0 },
-      createdAt: Date.now(),
+      createdAt: now,
     });
   },
 });
