@@ -96,10 +96,7 @@ export function MediaProofPicker({
   const [recorderOpen, setRecorderOpen] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
 
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const cameraPhotoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const videoGalleryRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const urls = images.map((f) => URL.createObjectURL(f));
@@ -193,22 +190,36 @@ export function MediaProofPicker({
       <div className="flex flex-wrap gap-1.5">
         {images.length < MAX_IMAGES && (
           <>
-            <button
-              type="button"
-              onClick={() => cameraPhotoInputRef.current?.click()}
-              className="theme-pill inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-[11px] font-semibold"
-            >
+            <label className="theme-pill inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-[11px] font-semibold">
               <Camera className="h-3.5 w-3.5 text-red-400" />
-              Take Photo
-            </button>
-            <button
-              type="button"
-              onClick={() => imageInputRef.current?.click()}
-              className="theme-pill inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-[11px] font-semibold"
-            >
+              <span>Take Photo</span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                onChange={(e) => {
+                  addImages(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <label className="theme-pill inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-[11px] font-semibold">
               <ImagePlus className="h-3.5 w-3.5 text-amber-400" />
-              Photos ({images.length}/{MAX_IMAGES})
-            </button>
+              <span>
+                Photos ({images.length}/{MAX_IMAGES})
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  addImages(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </>
         )}
 
@@ -232,14 +243,19 @@ export function MediaProofPicker({
               <Video className="h-3.5 w-3.5 text-emerald-400" />
               Record Video
             </button>
-            <button
-              type="button"
-              onClick={() => videoGalleryRef.current?.click()}
-              className="theme-pill inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-[11px] font-semibold"
-            >
+            <label className="theme-pill inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-[11px] font-semibold">
               <Film className="h-3.5 w-3.5 text-sky-400" />
-              Pick Video
-            </button>
+              <span>Pick Video</span>
+              <input
+                type="file"
+                accept="video/*,video/mp4,video/quicktime,video/webm"
+                className="sr-only"
+                onChange={(e) => {
+                  handleVideoSelect(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </>
         )}
       </div>
@@ -251,43 +267,11 @@ export function MediaProofPicker({
       )}
 
       <input
-        ref={imageInputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={(e) => {
-          addImages(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <input
-        ref={cameraPhotoInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => {
-          addImages(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <input
         ref={videoInputRef}
         type="file"
-        accept="video/*"
+        accept="video/*,video/mp4,video/quicktime,video/webm"
         capture="environment"
-        className="hidden"
-        onChange={(e) => {
-          handleVideoSelect(e.target.files?.[0] ?? null);
-          e.target.value = "";
-        }}
-      />
-      <input
-        ref={videoGalleryRef}
-        type="file"
-        accept="video/*"
-        className="hidden"
+        className="sr-only"
         onChange={(e) => {
           handleVideoSelect(e.target.files?.[0] ?? null);
           e.target.value = "";

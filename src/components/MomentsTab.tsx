@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, usePaginatedQuery } from "convex/react";
-import { Pause, Play, Plus, Upload, Video, X } from "lucide-react";
+import { Film, Pause, Play, Plus, Upload, Video, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { uploadCompressedImage } from "../lib/imageCompression";
 import { formatErrorMessage } from "../lib/errors";
@@ -291,14 +291,38 @@ export function MomentsTab({
                 compact
               />
               {!file && (
-                <button
-                  type="button"
-                  onClick={() => setRecorderOpen(true)}
-                  className="theme-pill inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-1.5 text-[11px] font-semibold"
-                >
-                  <Video className="h-3.5 w-3.5 text-emerald-400" />
-                  Or Record 24h Video
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setRecorderOpen(true)}
+                    className="theme-pill inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-1.5 text-[11px] font-semibold"
+                  >
+                    <Video className="h-3.5 w-3.5 text-emerald-400" />
+                    Record 24h Video
+                  </button>
+                  <label className="theme-pill inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-1.5 text-[11px] font-semibold">
+                    <Film className="h-3.5 w-3.5 text-sky-400" />
+                    <span>Pick Video</span>
+                    <input
+                      type="file"
+                      accept="video/*,video/mp4,video/quicktime,video/webm"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        if (picked) {
+                          if (picked.size > 25 * 1024 * 1024) {
+                            setError("Video must be under 25 MB");
+                          } else {
+                            setError(null);
+                            setFile(null);
+                            setVideoFile(picked);
+                          }
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
               )}
             </div>
           )}
@@ -497,14 +521,38 @@ export function MomentsTab({
                   label="Tap to take or choose a photo"
                 />
                 {!file && (
-                  <button
-                    type="button"
-                    onClick={() => setRecorderOpen(true)}
-                    className="theme-pill inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-2 text-xs font-semibold"
-                  >
-                    <Video className="h-3.5 w-3.5 text-emerald-400" />
-                    Or Record 24h Video
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRecorderOpen(true)}
+                      className="theme-pill inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-2 text-xs font-semibold"
+                    >
+                      <Video className="h-3.5 w-3.5 text-emerald-400" />
+                      Record Video
+                    </button>
+                    <label className="theme-pill inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-2 text-xs font-semibold">
+                      <Film className="h-3.5 w-3.5 text-sky-400" />
+                      <span>Pick Video</span>
+                      <input
+                        type="file"
+                        accept="video/*,video/mp4,video/quicktime,video/webm"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const picked = e.target.files?.[0];
+                          if (picked) {
+                            if (picked.size > 25 * 1024 * 1024) {
+                              setError("Video must be under 25 MB");
+                            } else {
+                              setError(null);
+                              setFile(null);
+                              setVideoFile(picked);
+                            }
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
                 )}
               </div>
             )}
