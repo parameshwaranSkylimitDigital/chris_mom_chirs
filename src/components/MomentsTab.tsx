@@ -30,10 +30,7 @@ export function MomentsTab({
   const reactToMoment = useMutation(api.moments.reactToMoment);
 
   const [composerOpen, setComposerOpen] = useState(false);
-  const [autoScroll, setAutoScroll] = useState<boolean>(() => {
-    if (typeof window === "undefined") return true;
-    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  });
+  const [autoScroll, setAutoScroll] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -140,8 +137,8 @@ export function MomentsTab({
     setBusy(true);
     try {
       if (videoFile) {
-        if (videoFile.size > 25 * 1024 * 1024) {
-          throw new Error("Video must be under 25 MB");
+        if (videoFile.size > 10 * 1024 * 1024) {
+          throw new Error("Video must be under 10 MB");
         }
         const uploadUrl = await generateUploadUrl({ sessionToken });
         const res = await fetch(uploadUrl, {
@@ -310,8 +307,8 @@ export function MomentsTab({
                       onChange={(e) => {
                         const picked = e.target.files?.[0];
                         if (picked) {
-                          if (picked.size > 25 * 1024 * 1024) {
-                            setError("Video must be under 25 MB");
+                          if (picked.size > 10 * 1024 * 1024) {
+                            setError("Video must be under 10 MB");
                           } else {
                             setError(null);
                             setFile(null);
@@ -415,18 +412,14 @@ export function MomentsTab({
                 }`}
               >
                 {m.mediaType === "video" && m.videoUrl ? (
-                  <>
-                    <video
-                      src={m.videoUrl}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-xs">
-                      <Play className="h-2.5 w-2.5 fill-current" /> 24h
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-slate-900 via-red-950/50 to-slate-900 p-3 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400/90 text-slate-950 shadow-md transition group-hover:scale-110">
+                      <Play className="h-4 w-4 fill-current" />
                     </span>
-                  </>
+                    <span className="text-[11px] font-semibold text-amber-200">
+                      24h Video
+                    </span>
+                  </div>
                 ) : (
                   m.imageUrl && (
                     <img
@@ -554,8 +547,8 @@ export function MomentsTab({
                         onChange={(e) => {
                           const picked = e.target.files?.[0];
                           if (picked) {
-                            if (picked.size > 25 * 1024 * 1024) {
-                              setError("Video must be under 25 MB");
+                            if (picked.size > 10 * 1024 * 1024) {
+                              setError("Video must be under 10 MB");
                             } else {
                               setError(null);
                               setFile(null);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Film, ImagePlus, Video, X } from "lucide-react";
+import { Camera, Film, ImagePlus, Play, Video, X } from "lucide-react";
 import { VideoRecorderModal } from "./VideoRecorderModal";
 
 interface TaskMediaDisplayProps {
@@ -17,6 +17,7 @@ export function TaskMediaDisplay({
   caption,
   onZoom,
 }: TaskMediaDisplayProps) {
+  const [playVideo, setPlayVideo] = useState(false);
   const images =
     proofUrls && proofUrls.length > 0 ? proofUrls : proofUrl ? [proofUrl] : [];
 
@@ -59,13 +60,27 @@ export function TaskMediaDisplay({
       )}
       {videoUrl && (
         <div className="overflow-hidden rounded-xl border border-[var(--subcard-border)] bg-black">
-          <video
-            src={videoUrl}
-            controls
-            playsInline
-            preload="metadata"
-            className="max-h-60 w-full object-contain"
-          />
+          {playVideo ? (
+            <video
+              src={videoUrl}
+              controls
+              autoPlay
+              playsInline
+              preload="none"
+              className="max-h-60 w-full object-contain"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPlayVideo(true)}
+              className="flex w-full items-center justify-center gap-2 bg-slate-900/90 py-6 text-xs font-semibold text-white transition hover:bg-slate-900"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 text-slate-950">
+                <Play className="h-4 w-4 fill-current" />
+              </span>
+              <span>Tap to Play 24h Video</span>
+            </button>
+          )}
           <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
             <span>🎬 Video response · auto-deletes after 24h</span>
           </div>
@@ -76,7 +91,7 @@ export function TaskMediaDisplay({
 }
 
 const MAX_IMAGES = 4;
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB cap
+const MAX_VIDEO_BYTES = 10 * 1024 * 1024; // 10 MB cap
 
 interface MediaProofPickerProps {
   images: File[];
@@ -127,7 +142,7 @@ export function MediaProofPicker({
   function handleVideoSelect(file: File | null) {
     if (!file) return;
     if (file.size > MAX_VIDEO_BYTES) {
-      setMediaError("Video must be under 25 MB");
+      setMediaError("Video must be under 10 MB");
       return;
     }
     setMediaError(null);

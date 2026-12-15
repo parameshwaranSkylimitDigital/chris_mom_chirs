@@ -2,11 +2,11 @@ import type { Id } from "../../convex/_generated/dataModel";
 
 /**
  * Compress an image file client-side to stay well within Convex's 1 GB free-tier
- * storage and egress limits (max 1080px on longest edge, JPEG quality 0.78).
+ * storage and egress limits (max 800px on longest edge, JPEG quality 0.72).
  */
 export async function compressImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const maxDim = 1080;
+  const maxDim = 800;
   const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -28,7 +28,7 @@ export async function compressImage(file: File): Promise<Blob> {
         else reject(new Error("Image compression failed"));
       },
       "image/jpeg",
-      0.78
+      0.72
     );
   });
 }

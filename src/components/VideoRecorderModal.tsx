@@ -12,7 +12,7 @@ interface VideoRecorderModalProps {
 
 export function VideoRecorderModal({
   open,
-  maxSeconds = 25,
+  maxSeconds = 15,
   onCapture,
   onClose,
   onFallbackInput,
@@ -108,7 +108,7 @@ export function VideoRecorderModal({
     const recorder = mimeType
       ? new MediaRecorder(stream, {
           mimeType,
-          videoBitsPerSecond: 1_200_000,
+          videoBitsPerSecond: 600_000,
         })
       : new MediaRecorder(stream);
 

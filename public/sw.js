@@ -1,4 +1,5 @@
-const CACHE_NAME = "chris-mom-shell-v4";
+const CACHE_NAME = "chris-mom-shell-v5";
+const MEDIA_CACHE = "chris-mom-media-v1";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -14,7 +15,9 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== MEDIA_CACHE)
+            .map((k) => caches.delete(k))
         )
       )
   );
@@ -24,6 +27,32 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
+
+  // Cache-first for Convex storage images (skips range/video requests)
+  if (
+    url.hostname.endsWith(".convex.cloud") &&
+    url.pathname.startsWith("/api/storage/") &&
+    !event.request.headers.has("range")
+  ) {
+    event.respondWith(
+      caches.open(MEDIA_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
+        const contentType = response.headers.get("content-type") || "";
+        if (
+          response.ok &&
+          response.status === 200 &&
+          contentType.startsWith("image/")
+        ) {
+          void cache.put(event.request, response.clone());
+        }
+        return response;
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // Network-first for HTML & assets so updates appear immediately
