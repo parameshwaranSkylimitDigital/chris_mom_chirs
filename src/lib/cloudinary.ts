@@ -49,3 +49,12 @@ export async function uploadVideoToCloudinary(file: File): Promise<string> {
   }
   return data.secure_url;
 }
+
+export function getCloudinaryVideoThumbnail(videoUrl: string): string | null {
+  if (!videoUrl.includes("res.cloudinary.com") || !videoUrl.includes("/video/upload/")) {
+    return null;
+  }
+  return videoUrl
+    .replace("/video/upload/", "/video/upload/so_0,w_480,q_auto,f_jpg/")
+    .replace(/\.[a-z0-9]+(\?.*)?$/i, ".jpg$1");
+}

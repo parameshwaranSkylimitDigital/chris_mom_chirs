@@ -3,6 +3,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { Film, Pause, Play, Plus, Upload, Video, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import {
+  getCloudinaryVideoThumbnail,
   uploadImageToCloudinary,
   uploadVideoToCloudinary,
 } from "../lib/cloudinary";
@@ -403,14 +404,27 @@ export function MomentsTab({
                 }`}
               >
                 {m.mediaType === "video" && m.videoUrl ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-slate-900 via-red-950/50 to-slate-900 p-3 text-center">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400/90 text-slate-950 shadow-md transition group-hover:scale-110">
-                      <Play className="h-4 w-4 fill-current" />
-                    </span>
-                    <span className="text-[11px] font-semibold text-amber-200">
-                      Video
-                    </span>
-                  </div>
+                  (() => {
+                    const thumb = getCloudinaryVideoThumbnail(m.videoUrl);
+                    return (
+                      <div className="relative h-full w-full bg-slate-900">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={m.caption}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div className="h-full w-full bg-gradient-to-br from-slate-900 via-red-950/50 to-slate-900" />
+                        )}
+                        <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                          <Play className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />{" "}
+                          Video
+                        </span>
+                      </div>
+                    );
+                  })()
                 ) : (
                   m.imageUrl && (
                     <img

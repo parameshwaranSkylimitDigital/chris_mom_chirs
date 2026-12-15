@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Film, ImagePlus, Play, Video, X } from "lucide-react";
+import { getCloudinaryVideoThumbnail } from "../lib/cloudinary";
 import { VideoRecorderModal } from "./VideoRecorderModal";
 
 interface TaskMediaDisplayProps {
@@ -73,17 +74,29 @@ export function TaskMediaDisplay({
             <button
               type="button"
               onClick={() => setPlayVideo(true)}
-              className="flex w-full items-center justify-center gap-2 bg-slate-900/90 py-6 text-xs font-semibold text-white transition hover:bg-slate-900"
+              className="group relative flex w-full items-center justify-center overflow-hidden bg-slate-900/90"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 text-slate-950">
-                <Play className="h-4 w-4 fill-current" />
+              {(() => {
+                const thumb = getCloudinaryVideoThumbnail(videoUrl);
+                return thumb ? (
+                  <img
+                    src={thumb}
+                    alt={caption}
+                    loading="lazy"
+                    className="max-h-52 w-full object-cover opacity-80 transition group-hover:opacity-95"
+                  />
+                ) : (
+                  <div className="h-32 w-full bg-gradient-to-br from-slate-900 via-red-950/40 to-slate-900" />
+                );
+              })()}
+              <span className="absolute inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3.5 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-xs transition group-hover:scale-105">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-slate-950">
+                  <Play className="h-3 w-3 fill-current" />
+                </span>
+                Play Video
               </span>
-              <span>Tap to Play Video</span>
             </button>
           )}
-          <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
-            <span>🎬 Video response</span>
-          </div>
         </div>
       )}
     </div>
