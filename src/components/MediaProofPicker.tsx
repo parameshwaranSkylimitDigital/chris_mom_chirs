@@ -78,11 +78,11 @@ export function TaskMediaDisplay({
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 text-slate-950">
                 <Play className="h-4 w-4 fill-current" />
               </span>
-              <span>Tap to Play 24h Video</span>
+              <span>Tap to Play Video</span>
             </button>
           )}
           <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
-            <span>🎬 Video response · auto-deletes after 24h</span>
+            <span>🎬 Video response</span>
           </div>
         </div>
       )}
@@ -189,7 +189,7 @@ export function MediaProofPicker({
             className="max-h-44 w-full object-contain"
           />
           <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
-            <span>⏳ Video auto-deletes after 24h (photos stay forever)</span>
+            <span>🎬 Video ready</span>
             <button
               type="button"
               onClick={() => onVideoChange(null)}

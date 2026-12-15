@@ -224,7 +224,7 @@ export function VideoRecorderModal({
           )}
         </button>
         <span className="text-[11px] text-white/75">
-          {recording ? "Tap to stop · auto-deletes after 24h" : "Tap to start recording"}
+          {recording ? "Tap to stop" : "Tap to start recording"}
         </span>
       </div>
     </div>,

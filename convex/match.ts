@@ -199,16 +199,11 @@ export const getMyDashboard = query({
       );
       const storageUrls = urls.filter((u): u is string => Boolean(u));
       const proofUrls = [...(t.externalProofUrls ?? []), ...storageUrls];
-      const videoActive =
-        (Boolean(t.videoStorageId) || Boolean(t.externalVideoUrl)) &&
-        (!t.videoExpiresAt || t.videoExpiresAt > Date.now());
-      const videoUrl = !videoActive
-        ? null
-        : t.externalVideoUrl
-          ? t.externalVideoUrl
-          : t.videoStorageId
-            ? await ctx.storage.getUrl(t.videoStorageId)
-            : null;
+      const videoUrl = t.externalVideoUrl
+        ? t.externalVideoUrl
+        : t.videoStorageId
+          ? await ctx.storage.getUrl(t.videoStorageId)
+          : null;
       return {
         proofUrl: proofUrls[0] ?? null,
         proofUrls,

@@ -256,7 +256,7 @@ export function MomentsTab({
                 className="max-h-40 w-full object-contain"
               />
               <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] text-amber-300">
-                <span>⏳ Video auto-deletes after 24h</span>
+                <span>🎬 Video ready</span>
                 <button
                   type="button"
                   onClick={() => setVideoFile(null)}
@@ -286,7 +286,7 @@ export function MomentsTab({
                     className="theme-pill inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-1.5 text-[11px] font-semibold"
                   >
                     <Video className="h-3.5 w-3.5 text-emerald-400" />
-                    Record 24h Video
+                    Record Video
                   </button>
                   <label className="theme-pill inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--subcard-border)] py-1.5 text-[11px] font-semibold">
                     <Film className="h-3.5 w-3.5 text-sky-400" />
@@ -408,7 +408,7 @@ export function MomentsTab({
                       <Play className="h-4 w-4 fill-current" />
                     </span>
                     <span className="text-[11px] font-semibold text-amber-200">
-                      24h Video
+                      Video
                     </span>
                   </div>
                 ) : (
@@ -635,9 +635,6 @@ export function MomentsTab({
                   playsInline
                   className="max-h-[60vh] w-full object-contain"
                 />
-                <div className="bg-black/80 px-3.5 py-1 text-[10px] text-amber-300">
-                  ⏳ Video auto-deletes after 24h to save storage
-                </div>
               </div>
             ) : (
               selectedMoment.imageUrl && (

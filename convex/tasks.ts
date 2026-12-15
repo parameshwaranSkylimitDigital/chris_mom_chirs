@@ -37,8 +37,6 @@ const reactionKeyValidator = v.union(
   v.literal("fire")
 );
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
 async function resolveTaskMedia(
   ctx: QueryCtx,
   t: {
@@ -59,16 +57,11 @@ async function resolveTaskMedia(
   const urls = await Promise.all(imageIds.map((id) => ctx.storage.getUrl(id)));
   const storageUrls = urls.filter((u): u is string => Boolean(u));
   const proofUrls = [...(t.externalProofUrls ?? []), ...storageUrls];
-  const videoActive =
-    (Boolean(t.videoStorageId) || Boolean(t.externalVideoUrl)) &&
-    (!t.videoExpiresAt || t.videoExpiresAt > Date.now());
-  const videoUrl = !videoActive
-    ? null
-    : t.externalVideoUrl
-      ? t.externalVideoUrl
-      : t.videoStorageId
-        ? await ctx.storage.getUrl(t.videoStorageId)
-        : null;
+  const videoUrl = t.externalVideoUrl
+    ? t.externalVideoUrl
+    : t.videoStorageId
+      ? await ctx.storage.getUrl(t.videoStorageId)
+      : null;
   return {
     proofUrl: proofUrls[0] ?? null,
     proofUrls,
@@ -286,7 +279,7 @@ export const completeTask = mutation({
     const externalVideo = args.externalVideoUrl?.trim() || undefined;
     const hasVideo = Boolean(args.videoStorageId) || Boolean(externalVideo);
     const now = Date.now();
-    const videoExpiresAt = hasVideo ? now + ONE_DAY_MS : undefined;
+    const videoExpiresAt = undefined;
 
     const postMediaToMoments = async () => {
       const captionText = (

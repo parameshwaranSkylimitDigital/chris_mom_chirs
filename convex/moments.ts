@@ -77,7 +77,6 @@ export const listMoments = query({
       .order("desc")
       .paginate(args.paginationOpts);
 
-    const now = Date.now();
     const page = await Promise.all(
       paginated.page
         .filter((m) => !m.deletedAt)
@@ -85,8 +84,8 @@ export const listMoments = query({
           (m) =>
             m.storageId ||
             m.externalImageUrl ||
-            ((m.videoStorageId || m.externalVideoUrl) &&
-              (!m.videoExpiresAt || m.videoExpiresAt > now))
+            m.videoStorageId ||
+            m.externalVideoUrl
         )
         .map(async (m) => {
           const author = memberMap.get(m.authorId);
@@ -95,16 +94,11 @@ export const listMoments = query({
             : m.storageId
               ? await ctx.storage.getUrl(m.storageId)
               : null;
-          const videoActive =
-            (Boolean(m.videoStorageId) || Boolean(m.externalVideoUrl)) &&
-            (!m.videoExpiresAt || m.videoExpiresAt > now);
-          const videoUrl = !videoActive
-            ? null
-            : m.externalVideoUrl
-              ? m.externalVideoUrl
-              : m.videoStorageId
-                ? await ctx.storage.getUrl(m.videoStorageId)
-                : null;
+          const videoUrl = m.externalVideoUrl
+            ? m.externalVideoUrl
+            : m.videoStorageId
+              ? await ctx.storage.getUrl(m.videoStorageId)
+              : null;
           const mediaType: "image" | "video" =
             m.mediaType === "video" || (!imageUrl && Boolean(videoUrl))
               ? "video"
@@ -174,7 +168,6 @@ export const createMoment = mutation({
       externalImageUrl: extImg,
       videoStorageId: args.videoStorageId,
       externalVideoUrl: extVid,
-      videoExpiresAt: hasVideo ? now + 24 * 60 * 60 * 1000 : undefined,
       mediaType: hasVideo ? "video" : "image",
       reactions: { tree: 0, santa: 0, gift: 0, laugh: 0, heart: 0, fire: 0 },
       createdAt: now,
