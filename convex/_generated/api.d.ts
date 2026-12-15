@@ -15,6 +15,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_crypto from "../lib/crypto.js";
 import type * as lib_reactions from "../lib/reactions.js";
 import type * as match from "../match.js";
+import type * as migrateMedia from "../migrateMedia.js";
 import type * as moments from "../moments.js";
 import type * as push from "../push.js";
 import type * as pushNode from "../pushNode.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   "lib/crypto": typeof lib_crypto;
   "lib/reactions": typeof lib_reactions;
   match: typeof match;
+  migrateMedia: typeof migrateMedia;
   moments: typeof moments;
   push: typeof push;
   pushNode: typeof pushNode;
