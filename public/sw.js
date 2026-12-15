@@ -1,4 +1,4 @@
-const CACHE_NAME = "chris-mom-shell-v5";
+const CACHE_NAME = "chris-mom-shell-v6";
 const MEDIA_CACHE = "chris-mom-media-v1";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
@@ -28,12 +28,13 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
 
-  // Cache-first for Convex storage images (skips range/video requests)
-  if (
-    url.hostname.endsWith(".convex.cloud") &&
-    url.pathname.startsWith("/api/storage/") &&
-    !event.request.headers.has("range")
-  ) {
+  // Cache-first for Convex storage & Cloudinary images (skips range/video requests)
+  const isMediaOrigin =
+    (url.hostname.endsWith(".convex.cloud") &&
+      url.pathname.startsWith("/api/storage/")) ||
+    url.hostname === "res.cloudinary.com";
+
+  if (isMediaOrigin && !event.request.headers.has("range")) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
         const cached = await cache.match(event.request);

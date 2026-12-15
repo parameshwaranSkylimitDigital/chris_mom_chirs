@@ -84,20 +84,27 @@ export const listMoments = query({
         .filter(
           (m) =>
             m.storageId ||
-            (m.videoStorageId && (!m.videoExpiresAt || m.videoExpiresAt > now))
+            m.externalImageUrl ||
+            ((m.videoStorageId || m.externalVideoUrl) &&
+              (!m.videoExpiresAt || m.videoExpiresAt > now))
         )
         .map(async (m) => {
           const author = memberMap.get(m.authorId);
-          const imageUrl = m.storageId
-            ? await ctx.storage.getUrl(m.storageId)
-            : null;
-          const videoActive =
-            Boolean(m.videoStorageId) &&
-            (!m.videoExpiresAt || m.videoExpiresAt > now);
-          const videoUrl =
-            videoActive && m.videoStorageId
-              ? await ctx.storage.getUrl(m.videoStorageId)
+          const imageUrl = m.externalImageUrl
+            ? m.externalImageUrl
+            : m.storageId
+              ? await ctx.storage.getUrl(m.storageId)
               : null;
+          const videoActive =
+            (Boolean(m.videoStorageId) || Boolean(m.externalVideoUrl)) &&
+            (!m.videoExpiresAt || m.videoExpiresAt > now);
+          const videoUrl = !videoActive
+            ? null
+            : m.externalVideoUrl
+              ? m.externalVideoUrl
+              : m.videoStorageId
+                ? await ctx.storage.getUrl(m.videoStorageId)
+                : null;
           const mediaType: "image" | "video" =
             m.mediaType === "video" || (!imageUrl && Boolean(videoUrl))
               ? "video"
@@ -134,7 +141,9 @@ export const createMoment = mutation({
   args: {
     sessionToken: v.string(),
     storageId: v.optional(v.id("_storage")),
+    externalImageUrl: v.optional(v.string()),
     videoStorageId: v.optional(v.id("_storage")),
+    externalVideoUrl: v.optional(v.string()),
     caption: v.string(),
   },
   returns: v.id("moments"),
@@ -144,7 +153,9 @@ export const createMoment = mutation({
       args.sessionToken
     );
 
-    if (!args.storageId && !args.videoStorageId) {
+    const extImg = args.externalImageUrl?.trim() || undefined;
+    const extVid = args.externalVideoUrl?.trim() || undefined;
+    if (!args.storageId && !extImg && !args.videoStorageId && !extVid) {
       throw new Error("Please attach a photo or video");
     }
 
@@ -154,14 +165,17 @@ export const createMoment = mutation({
     }
 
     const now = Date.now();
+    const hasVideo = Boolean(args.videoStorageId) || Boolean(extVid);
     return await ctx.db.insert("moments", {
       eventId: event._id,
       authorId: member._id,
       caption,
       storageId: args.storageId,
+      externalImageUrl: extImg,
       videoStorageId: args.videoStorageId,
-      videoExpiresAt: args.videoStorageId ? now + 24 * 60 * 60 * 1000 : undefined,
-      mediaType: args.videoStorageId ? "video" : "image",
+      externalVideoUrl: extVid,
+      videoExpiresAt: hasVideo ? now + 24 * 60 * 60 * 1000 : undefined,
+      mediaType: hasVideo ? "video" : "image",
       reactions: { tree: 0, santa: 0, gift: 0, laugh: 0, heart: 0, fire: 0 },
       createdAt: now,
     });

@@ -10,7 +10,10 @@ import {
 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { uploadCompressedImage } from "../lib/imageCompression";
+import {
+  uploadImageToCloudinary,
+  uploadVideoToCloudinary,
+} from "../lib/cloudinary";
 import { formatFriendlyDay } from "../lib/dates";
 import { formatErrorMessage } from "../lib/errors";
 import {
@@ -52,7 +55,6 @@ export function IncomingTasksTab({
   sessionToken,
   tasks,
 }: IncomingTasksTabProps) {
-  const generateUploadUrl = useMutation(api.tasks.generateUploadUrl);
   const completeTask = useMutation(api.tasks.completeTask);
   const skipElfTask = useMutation(api.tasks.skipElfTask);
   const reactToTask = useMutation(api.tasks.reactToTask);
@@ -73,34 +75,23 @@ export function IncomingTasksTab({
     setError(null);
     setBusy(true);
     try {
-      const proofStorageIds: Id<"_storage">[] = [];
+      const externalProofUrls: string[] = [];
       for (const img of images) {
-        const sid = await uploadCompressedImage(img, () =>
-          generateUploadUrl({ sessionToken })
-        );
-        proofStorageIds.push(sid);
+        const url = await uploadImageToCloudinary(img);
+        externalProofUrls.push(url);
       }
 
-      let videoStorageId: Id<"_storage"> | undefined;
+      let externalVideoUrl: string | undefined;
       if (videoFile) {
-        const uploadUrl = await generateUploadUrl({ sessionToken });
-        const res = await fetch(uploadUrl, {
-          method: "POST",
-          headers: { "Content-Type": videoFile.type || "video/webm" },
-          body: videoFile,
-        });
-        if (!res.ok) {
-          throw new Error("Video upload failed");
-        }
-        const json = (await res.json()) as { storageId: Id<"_storage"> };
-        videoStorageId = json.storageId;
+        externalVideoUrl = await uploadVideoToCloudinary(videoFile);
       }
 
       await completeTask({
         sessionToken,
         taskId,
-        proofStorageIds: proofStorageIds.length > 0 ? proofStorageIds : undefined,
-        videoStorageId,
+        externalProofUrls:
+          externalProofUrls.length > 0 ? externalProofUrls : undefined,
+        externalVideoUrl,
         proofNote: note || undefined,
       });
       setActiveTaskId(null);

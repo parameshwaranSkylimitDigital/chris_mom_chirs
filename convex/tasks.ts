@@ -44,7 +44,9 @@ async function resolveTaskMedia(
   t: {
     proofStorageId?: Id<"_storage">;
     proofStorageIds?: Id<"_storage">[];
+    externalProofUrls?: string[];
     videoStorageId?: Id<"_storage">;
+    externalVideoUrl?: string;
     videoExpiresAt?: number;
   }
 ) {
@@ -55,14 +57,18 @@ async function resolveTaskMedia(
         ? [t.proofStorageId]
         : [];
   const urls = await Promise.all(imageIds.map((id) => ctx.storage.getUrl(id)));
-  const proofUrls = urls.filter((u): u is string => Boolean(u));
+  const storageUrls = urls.filter((u): u is string => Boolean(u));
+  const proofUrls = [...(t.externalProofUrls ?? []), ...storageUrls];
   const videoActive =
-    Boolean(t.videoStorageId) &&
+    (Boolean(t.videoStorageId) || Boolean(t.externalVideoUrl)) &&
     (!t.videoExpiresAt || t.videoExpiresAt > Date.now());
-  const videoUrl =
-    videoActive && t.videoStorageId
-      ? await ctx.storage.getUrl(t.videoStorageId)
-      : null;
+  const videoUrl = !videoActive
+    ? null
+    : t.externalVideoUrl
+      ? t.externalVideoUrl
+      : t.videoStorageId
+        ? await ctx.storage.getUrl(t.videoStorageId)
+        : null;
   return {
     proofUrl: proofUrls[0] ?? null,
     proofUrls,
@@ -252,7 +258,9 @@ export const completeTask = mutation({
     taskId: v.id("tasks"),
     proofStorageId: v.optional(v.id("_storage")),
     proofStorageIds: v.optional(v.array(v.id("_storage"))),
+    externalProofUrls: v.optional(v.array(v.string())),
     videoStorageId: v.optional(v.id("_storage")),
+    externalVideoUrl: v.optional(v.string()),
     proofNote: v.optional(v.string()),
   },
   returns: v.null(),
@@ -271,8 +279,14 @@ export const completeTask = mutation({
           ? [args.proofStorageId]
           : [];
     const imageIds = rawImageIds.slice(0, 4);
+    const externalImages = (args.externalProofUrls ?? [])
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    const externalVideo = args.externalVideoUrl?.trim() || undefined;
+    const hasVideo = Boolean(args.videoStorageId) || Boolean(externalVideo);
     const now = Date.now();
-    const videoExpiresAt = args.videoStorageId ? now + ONE_DAY_MS : undefined;
+    const videoExpiresAt = hasVideo ? now + ONE_DAY_MS : undefined;
 
     const postMediaToMoments = async () => {
       const captionText = (
@@ -291,12 +305,25 @@ export const completeTask = mutation({
         });
       }
 
-      if (args.videoStorageId) {
+      for (const extUrl of externalImages) {
+        await ctx.db.insert("moments", {
+          eventId: task.eventId,
+          authorId: member._id,
+          caption: captionText,
+          externalImageUrl: extUrl,
+          mediaType: "image",
+          reactions: EMPTY_REACTIONS,
+          createdAt: now,
+        });
+      }
+
+      if (args.videoStorageId || externalVideo) {
         await ctx.db.insert("moments", {
           eventId: task.eventId,
           authorId: member._id,
           caption: captionText,
           videoStorageId: args.videoStorageId,
+          externalVideoUrl: externalVideo,
           videoExpiresAt,
           mediaType: "video",
           reactions: EMPTY_REACTIONS,
@@ -306,7 +333,12 @@ export const completeTask = mutation({
     };
 
     if (task.taskType === "mom") {
-      if (imageIds.length === 0 && !args.videoStorageId && !cleanedNote) {
+      if (
+        imageIds.length === 0 &&
+        externalImages.length === 0 &&
+        !hasVideo &&
+        !cleanedNote
+      ) {
         throw new Error(
           "Please attach a proof photo, video, or note before submitting for Mom's review"
         );
@@ -315,7 +347,10 @@ export const completeTask = mutation({
         status: "in_review",
         proofStorageId: imageIds[0],
         proofStorageIds: imageIds.length > 0 ? imageIds : undefined,
+        externalProofUrls:
+          externalImages.length > 0 ? externalImages : undefined,
         videoStorageId: args.videoStorageId,
+        externalVideoUrl: externalVideo,
         videoExpiresAt,
         proofNote: cleanedNote,
         reviewNote: undefined,
@@ -335,7 +370,9 @@ export const completeTask = mutation({
       status: "done",
       proofStorageId: imageIds[0],
       proofStorageIds: imageIds.length > 0 ? imageIds : undefined,
+      externalProofUrls: externalImages.length > 0 ? externalImages : undefined,
       videoStorageId: args.videoStorageId,
+      externalVideoUrl: externalVideo,
       videoExpiresAt,
       proofNote: cleanedNote,
       completedAt: now,
@@ -585,11 +622,11 @@ export const cleanupExpiredVideos = internalMutation({
 
     for await (const task of ctx.db.query("tasks")) {
       if (
-        task.videoStorageId &&
+        (task.videoStorageId || task.externalVideoUrl) &&
         task.videoExpiresAt &&
         task.videoExpiresAt <= now
       ) {
-        if (!deletedStorageIds.has(task.videoStorageId)) {
+        if (task.videoStorageId && !deletedStorageIds.has(task.videoStorageId)) {
           deletedStorageIds.add(task.videoStorageId);
           try {
             await ctx.storage.delete(task.videoStorageId);
@@ -599,6 +636,7 @@ export const cleanupExpiredVideos = internalMutation({
         }
         await ctx.db.patch(task._id, {
           videoStorageId: undefined,
+          externalVideoUrl: undefined,
           videoExpiresAt: undefined,
         });
       }
@@ -606,11 +644,14 @@ export const cleanupExpiredVideos = internalMutation({
 
     for await (const moment of ctx.db.query("moments")) {
       if (
-        moment.videoStorageId &&
+        (moment.videoStorageId || moment.externalVideoUrl) &&
         moment.videoExpiresAt &&
         moment.videoExpiresAt <= now
       ) {
-        if (!deletedStorageIds.has(moment.videoStorageId)) {
+        if (
+          moment.videoStorageId &&
+          !deletedStorageIds.has(moment.videoStorageId)
+        ) {
           deletedStorageIds.add(moment.videoStorageId);
           try {
             await ctx.storage.delete(moment.videoStorageId);
@@ -620,8 +661,12 @@ export const cleanupExpiredVideos = internalMutation({
         }
         await ctx.db.patch(moment._id, {
           videoStorageId: undefined,
+          externalVideoUrl: undefined,
           videoExpiresAt: undefined,
-          deletedAt: moment.storageId ? moment.deletedAt : now,
+          deletedAt:
+            moment.storageId || moment.externalImageUrl
+              ? moment.deletedAt
+              : now,
         });
       }
     }

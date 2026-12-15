@@ -197,14 +197,18 @@ export const getMyDashboard = query({
       const urls = await Promise.all(
         imageIds.map((id) => ctx.storage.getUrl(id))
       );
-      const proofUrls = urls.filter((u): u is string => Boolean(u));
+      const storageUrls = urls.filter((u): u is string => Boolean(u));
+      const proofUrls = [...(t.externalProofUrls ?? []), ...storageUrls];
       const videoActive =
-        Boolean(t.videoStorageId) &&
+        (Boolean(t.videoStorageId) || Boolean(t.externalVideoUrl)) &&
         (!t.videoExpiresAt || t.videoExpiresAt > Date.now());
-      const videoUrl =
-        videoActive && t.videoStorageId
-          ? await ctx.storage.getUrl(t.videoStorageId)
-          : null;
+      const videoUrl = !videoActive
+        ? null
+        : t.externalVideoUrl
+          ? t.externalVideoUrl
+          : t.videoStorageId
+            ? await ctx.storage.getUrl(t.videoStorageId)
+            : null;
       return {
         proofUrl: proofUrls[0] ?? null,
         proofUrls,

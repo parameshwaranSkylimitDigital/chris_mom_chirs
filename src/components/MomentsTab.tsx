@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { Film, Pause, Play, Plus, Upload, Video, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { uploadCompressedImage } from "../lib/imageCompression";
+import {
+  uploadImageToCloudinary,
+  uploadVideoToCloudinary,
+} from "../lib/cloudinary";
 import { formatErrorMessage } from "../lib/errors";
 import { formatRelativeTime } from "../lib/dates";
 import { ReactionBar } from "./ReactionBar";
@@ -25,7 +28,6 @@ export function MomentsTab({
     { sessionToken },
     { initialNumItems: 8 }
   );
-  const generateUploadUrl = useMutation(api.tasks.generateUploadUrl);
   const createMoment = useMutation(api.moments.createMoment);
   const reactToMoment = useMutation(api.moments.reactToMoment);
 
@@ -140,22 +142,11 @@ export function MomentsTab({
         if (videoFile.size > 10 * 1024 * 1024) {
           throw new Error("Video must be under 10 MB");
         }
-        const uploadUrl = await generateUploadUrl({ sessionToken });
-        const res = await fetch(uploadUrl, {
-          method: "POST",
-          headers: { "Content-Type": videoFile.type || "video/webm" },
-          body: videoFile,
-        });
-        if (!res.ok) throw new Error("Video upload failed");
-        const { storageId } = (await res.json()) as {
-          storageId: Parameters<typeof createMoment>[0]["videoStorageId"];
-        };
-        await createMoment({ sessionToken, videoStorageId: storageId, caption });
+        const externalVideoUrl = await uploadVideoToCloudinary(videoFile);
+        await createMoment({ sessionToken, externalVideoUrl, caption });
       } else if (file) {
-        const storageId = await uploadCompressedImage(file, () =>
-          generateUploadUrl({ sessionToken })
-        );
-        await createMoment({ sessionToken, storageId, caption });
+        const externalImageUrl = await uploadImageToCloudinary(file);
+        await createMoment({ sessionToken, externalImageUrl, caption });
       }
       setCaption("");
       setFile(null);
