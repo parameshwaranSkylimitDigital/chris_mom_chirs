@@ -4,6 +4,8 @@ import { Film, Pause, Play, Plus, Upload, Video, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import {
   getCloudinaryVideoThumbnail,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_MB,
   uploadImageToCloudinary,
   uploadVideoToCloudinary,
 } from "../lib/cloudinary";
@@ -140,8 +142,8 @@ export function MomentsTab({
     setBusy(true);
     try {
       if (videoFile) {
-        if (videoFile.size > 10 * 1024 * 1024) {
-          throw new Error("Video must be under 10 MB");
+        if (videoFile.size > MAX_VIDEO_BYTES) {
+          throw new Error(`Video must be under ${MAX_VIDEO_MB} MB`);
         }
         const externalVideoUrl = await uploadVideoToCloudinary(videoFile);
         await createMoment({ sessionToken, externalVideoUrl, caption });
@@ -299,8 +301,8 @@ export function MomentsTab({
                       onChange={(e) => {
                         const picked = e.target.files?.[0];
                         if (picked) {
-                          if (picked.size > 10 * 1024 * 1024) {
-                            setError("Video must be under 10 MB");
+                          if (picked.size > MAX_VIDEO_BYTES) {
+                            setError(`Video must be under ${MAX_VIDEO_MB} MB`);
                           } else {
                             setError(null);
                             setFile(null);
@@ -552,8 +554,8 @@ export function MomentsTab({
                         onChange={(e) => {
                           const picked = e.target.files?.[0];
                           if (picked) {
-                            if (picked.size > 10 * 1024 * 1024) {
-                              setError("Video must be under 10 MB");
+                            if (picked.size > MAX_VIDEO_BYTES) {
+                              setError(`Video must be under ${MAX_VIDEO_MB} MB`);
                             } else {
                               setError(null);
                               setFile(null);

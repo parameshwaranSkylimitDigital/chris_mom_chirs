@@ -5,6 +5,9 @@ const CLOUD_NAME =
 const UPLOAD_PRESET =
   import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || "chris_mom_chirs";
 
+export const MAX_VIDEO_MB = 50;
+export const MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024;
+
 export async function uploadImageToCloudinary(file: File): Promise<string> {
   const compressed = await compressImage(file);
   const form = new FormData();

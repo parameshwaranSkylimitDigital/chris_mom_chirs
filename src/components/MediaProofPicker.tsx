@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Film, ImagePlus, Play, Video, X } from "lucide-react";
-import { getCloudinaryVideoThumbnail } from "../lib/cloudinary";
+import {
+  getCloudinaryVideoThumbnail,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_MB,
+} from "../lib/cloudinary";
 import { VideoRecorderModal } from "./VideoRecorderModal";
 
 interface TaskMediaDisplayProps {
@@ -104,7 +108,6 @@ export function TaskMediaDisplay({
 }
 
 const MAX_IMAGES = 4;
-const MAX_VIDEO_BYTES = 10 * 1024 * 1024; // 10 MB cap
 
 interface MediaProofPickerProps {
   images: File[];
@@ -155,7 +158,7 @@ export function MediaProofPicker({
   function handleVideoSelect(file: File | null) {
     if (!file) return;
     if (file.size > MAX_VIDEO_BYTES) {
-      setMediaError("Video must be under 10 MB");
+      setMediaError(`Video must be under ${MAX_VIDEO_MB} MB`);
       return;
     }
     setMediaError(null);
