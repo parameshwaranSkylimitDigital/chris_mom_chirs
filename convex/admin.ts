@@ -253,6 +253,8 @@ export const resetMemberInvite = mutation({
     await ctx.db.patch(member._id, {
       inviteTokenHash,
       pinHash: saltedPinHash,
+      onboarded: false,
+      taskPasswordHash: undefined,
     });
 
     return { inviteToken, pin };
