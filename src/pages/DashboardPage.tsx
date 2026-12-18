@@ -15,6 +15,7 @@ import {
   Moon,
   PartyPopper,
   Share,
+  Sparkles,
   Sun,
   User,
   Volume2,
@@ -49,6 +50,7 @@ import { IncomingTasksTab } from "../components/IncomingTasksTab";
 import { DailyBoardTab } from "../components/DailyBoardTab";
 import { MomentsTab } from "../components/MomentsTab";
 import { RevealTab } from "../components/RevealTab";
+import { TaskJarTab } from "../components/TaskJarTab";
 
 const ChristmasScene3D = lazy(() =>
   import("../components/ChristmasScene3D").then((m) => ({
@@ -56,7 +58,7 @@ const ChristmasScene3D = lazy(() =>
   }))
 );
 
-type TabId = "child" | "inbox" | "board" | "moments" | "reveal" | "profile";
+type TabId = "child" | "inbox" | "board" | "jar" | "moments" | "reveal" | "profile";
 
 function daysUntil(dateStr: string): number {
   const target = new Date(`${dateStr}T00:00:00`).getTime();
@@ -93,6 +95,10 @@ export function DashboardPage() {
   );
   const logout = useMutation(api.auth.logout);
   const vapidPublicKey = useQuery(api.push.getVapidPublicKey);
+  const jarState = useQuery(
+    api.jar.getMemberJarState,
+    sessionToken ? { sessionToken } : "skip"
+  );
   const savePushSubscription = useMutation(api.push.saveSubscription);
   const removePushSubscription = useMutation(api.push.removeSubscription);
 
@@ -222,6 +228,9 @@ export function DashboardPage() {
       },
     ];
 
+  if (jarState && jarState.jarStatus !== "idle") {
+    tabs.push({ id: "jar", label: "Santa's Jar", icon: Sparkles });
+  }
   if (data.event.phase === "ended") {
     tabs.push({ id: "reveal", label: "Reveal", icon: PartyPopper });
   }
@@ -272,18 +281,12 @@ export function DashboardPage() {
                 />
               </div>
 
-              {/* Codename & Elf Credits stacked one below the other */}
+              {/* Codename */}
               <div className="mt-3 space-y-2 text-xs">
                 <div className="festive-subcard rounded-2xl border px-3 py-2">
                   <p className="text-theme-muted text-[10px]">Codename</p>
                   <p className="truncate font-semibold text-emerald-400">
                     {data.me.ownCodename}
-                  </p>
-                </div>
-                <div className="festive-subcard rounded-2xl border px-3 py-2">
-                  <p className="text-theme-muted text-[10px]">Elf Credits</p>
-                  <p className="font-semibold text-red-400">
-                    {data.me.creditsRemaining} / 3
                   </p>
                 </div>
               </div>
@@ -340,10 +343,6 @@ export function DashboardPage() {
                   <p className="text-theme-secondary">
                     • <strong>Codename:</strong> Your private alias—never
                     shown to your Secret Mom.
-                  </p>
-                  <p className="text-theme-secondary mt-1">
-                    • <strong>3 Elf Credits:</strong> Use 1/day on Daily Board
-                    to send anonymous tasks.
                   </p>
                 </div>
               )}
@@ -490,9 +489,6 @@ export function DashboardPage() {
             {activeTab === "child" && (
               <SecretChildTab
                 sessionToken={sessionToken}
-                myId={data.me._id}
-                locations={data.event.locations}
-                creditsRemaining={data.me.creditsRemaining}
                 eventPhase={data.event.phase}
                 lobby={data.lobby}
                 myMatch={data.myMatch}
@@ -525,6 +521,8 @@ export function DashboardPage() {
                 />
               </div>
             )}
+
+            {activeTab === "jar" && <TaskJarTab sessionToken={sessionToken} />}
 
             {activeTab === "reveal" && data.event.phase === "ended" && (
               <RevealTab

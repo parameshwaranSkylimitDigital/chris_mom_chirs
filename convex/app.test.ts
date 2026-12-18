@@ -286,5 +286,88 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
       (x: { _id: string }) => x._id === anon1.taskId
     );
     expect(skippedElf?.status).toBe("skipped");
+
+    // 12. Task Jar: Admin opens -> members drop max 3 -> Admin closes -> pick max 2 -> everyonePicks
+    await t.mutation(api.jar.adminOpenJar, {
+      sessionToken: adminToken,
+      durationMinutes: 10,
+    });
+
+    await t.mutation(api.jar.addJarTask, {
+      sessionToken: aliceSession.sessionToken,
+      title: "Sing Jingle Bells solo",
+    });
+    await t.mutation(api.jar.addJarTask, {
+      sessionToken: aliceSession.sessionToken,
+      title: "Do a moonwalk",
+    });
+    await t.mutation(api.jar.addJarTask, {
+      sessionToken: aliceSession.sessionToken,
+      title: "Tell a Christmas dad joke",
+    });
+    await expect(
+      t.mutation(api.jar.addJarTask, {
+        sessionToken: aliceSession.sessionToken,
+        title: "4th task should fail",
+      })
+    ).rejects.toThrow("up to 3");
+
+    await t.mutation(api.jar.addJarTask, {
+      sessionToken: bobSession.sessionToken,
+      title: "Imitate Santa laugh",
+    });
+    await t.mutation(api.jar.addJarTask, {
+      sessionToken: bobSession.sessionToken,
+      title: "Dance for 15 seconds",
+    });
+    await t.mutation(api.jar.addJarTask, {
+      sessionToken: carolSession.sessionToken,
+      title: "Draw a reindeer blindfolded",
+    });
+
+    // Cannot pick before Admin closes the jar
+    await expect(
+      t.mutation(api.jar.pickFromJar, { sessionToken: aliceSession.sessionToken })
+    ).rejects.toThrow("closes the jar");
+
+    await t.mutation(api.jar.adminCloseJar, {
+      sessionToken: adminToken,
+    });
+
+    const aPick1 = await t.mutation(api.jar.pickFromJar, {
+      sessionToken: aliceSession.sessionToken,
+    });
+    const aPick2 = await t.mutation(api.jar.pickFromJar, {
+      sessionToken: aliceSession.sessionToken,
+    });
+    expect(aPick1._id).not.toBe(aPick2._id);
+
+    // 3rd pick rejected
+    await expect(
+      t.mutation(api.jar.pickFromJar, { sessionToken: aliceSession.sessionToken })
+    ).rejects.toThrow("already picked");
+
+    await t.mutation(api.jar.pickFromJar, {
+      sessionToken: bobSession.sessionToken,
+    });
+
+    // Toggle done on Alice's first picked task
+    await t.mutation(api.jar.toggleJarTaskDone, {
+      sessionToken: aliceSession.sessionToken,
+      jarTaskId: aPick1._id,
+    });
+
+    const jarView = await t.query(api.jar.getMemberJarState, {
+      sessionToken: carolSession.sessionToken,
+    });
+    expect(jarView.jarStatus).toBe("picking");
+    expect(jarView.totalSlipsInJar).toBe(6);
+    expect(jarView.unclaimedSlipsInJar).toBe(3);
+    expect(jarView.everyonePicks.length).toBe(2);
+    const aliceEntry = jarView.everyonePicks.find(
+      (e: { memberName: string }) => e.memberName === "Alice"
+    );
+    expect(aliceEntry?.tasks.length).toBe(2);
+    expect(aliceEntry?.tasks.some((x: { completedAt: number | null }) => x.completedAt !== null)).toBe(true);
   });
 });

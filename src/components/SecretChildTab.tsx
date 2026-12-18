@@ -1,10 +1,8 @@
 import { Suspense, lazy, useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import confetti from "canvas-confetti";
 import {
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Dices,
   Eye,
   EyeOff,
@@ -21,7 +19,6 @@ import { formatFriendlyDay } from "../lib/dates";
 import { GlossyGiftBoxVector, PineTreeVector } from "./ChristmasVectors";
 import { ImageLightbox } from "./ImageLightbox";
 import { TaskMediaDisplay } from "./MediaProofPicker";
-import { SearchableSelect } from "./SearchableSelect";
 
 const ChristmasScene3D = lazy(() =>
   import("./ChristmasScene3D").then((m) => ({
@@ -49,9 +46,6 @@ export interface ChildTaskReviewItem {
 
 interface SecretChildTabProps {
   sessionToken: string;
-  myId: Id<"members">;
-  locations: string[];
-  creditsRemaining: number;
   eventPhase: "setup" | "drawn" | "ended";
   lobby: { totalMembers: number; onboardedCount: number };
   myMatch:
@@ -71,9 +65,6 @@ interface SecretChildTabProps {
 
 export function SecretChildTab({
   sessionToken,
-  myId,
-  locations,
-  creditsRemaining,
   eventPhase,
   lobby,
   myMatch,
@@ -83,9 +74,7 @@ export function SecretChildTab({
 }: SecretChildTabProps) {
   const unwrapMyMatch = useMutation(api.match.unwrapMyMatch);
   const sendMomTask = useMutation(api.tasks.sendMomTask);
-  const sendAnonTask = useMutation(api.tasks.sendAnonymousCreditTask);
   const reviewChildTask = useMutation(api.tasks.reviewChildTask);
-  const board = useQuery(api.tasks.getDailyTasksDashboard, { sessionToken });
 
   const [confirmReady, setConfirmReady] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -94,14 +83,6 @@ export function SecretChildTab({
   const [taskFeedback, setTaskFeedback] = useState<string | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
 
-  // Anonymous Elf Credit state (collapsible inside My Child)
-  const [elfOpen, setElfOpen] = useState(false);
-  const [elfTargetId, setElfTargetId] = useState("");
-  const [elfTitle, setElfTitle] = useState("");
-  const [elfPassword, setElfPassword] = useState("");
-  const [showElfPw, setShowElfPw] = useState(false);
-  const [elfFeedback, setElfFeedback] = useState<string | null>(null);
-  const [elfError, setElfError] = useState<string | null>(null);
   const [redoTaskId, setRedoTaskId] = useState<Id<"tasks"> | null>(null);
   const [redoReason, setRedoReason] = useState("");
   const [lightbox, setLightbox] = useState<{
@@ -171,36 +152,6 @@ export function SecretChildTab({
       setRedoReason("");
     } catch (err) {
       setTaskError(formatErrorMessage(err, "Review action failed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSendElf(e: FormEvent) {
-    e.preventDefault();
-    if (!elfTargetId) {
-      setElfError("Please pick a teammate");
-      return;
-    }
-    setElfError(null);
-    setElfFeedback(null);
-    setBusy(true);
-    try {
-      const res = await sendAnonTask({
-        sessionToken,
-        targetMemberId: elfTargetId as Id<"members">,
-        title: elfTitle,
-        taskPassword: elfPassword,
-      });
-      setElfTargetId("");
-      setElfTitle("");
-      setElfPassword("");
-      setElfOpen(false);
-      setElfFeedback(
-        `Anonymous Elf task sent! Credits left: ${res.creditsRemaining} ✨`
-      );
-    } catch (err) {
-      setElfError(formatErrorMessage(err, "Could not send task"));
     } finally {
       setBusy(false);
     }
@@ -526,125 +477,6 @@ export function SecretChildTab({
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
       />
-
-      {/* Anonymous Elf Credits (3 Credits Total, Max 1/Day) */}
-      {eventPhase === "drawn" && (
-        <div className="festive-subcard rounded-2xl border p-3.5 sm:rounded-3xl sm:p-4">
-          <button
-            type="button"
-            onClick={() => setElfOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-2 text-left"
-          >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-              <span className="text-theme-primary truncate text-xs font-bold sm:text-sm">
-                Elf Task
-              </span>
-              <span className="text-theme-muted shrink-0 text-[11px]">
-                ·{" "}
-                {myMatch.anonCreditUsedToday
-                  ? "Used today ✓"
-                  : `${creditsRemaining}/3 left`}
-              </span>
-            </div>
-            {elfOpen ? (
-              <ChevronUp className="text-theme-muted h-4 w-4 shrink-0" />
-            ) : (
-              <ChevronDown className="text-theme-muted h-4 w-4 shrink-0" />
-            )}
-          </button>
-
-          {elfFeedback && (
-            <p className="badge-emerald mt-2 rounded-xl border px-3 py-1.5 text-xs font-medium">
-              {elfFeedback}
-            </p>
-          )}
-          {elfError && (
-            <p className="badge-red mt-2 rounded-xl border px-3 py-1.5 text-xs font-medium">
-              {elfError}
-            </p>
-          )}
-
-          {elfOpen && !myMatch.anonCreditUsedToday && creditsRemaining > 0 && (
-            <form
-              onSubmit={handleSendElf}
-              autoComplete="off"
-              className="mt-2.5 space-y-2 border-t border-[var(--subcard-border)] pt-2.5"
-            >
-              <SearchableSelect
-                value={elfTargetId}
-                onChange={setElfTargetId}
-                placeholder="Pick a teammate..."
-                searchPlaceholder="Search teammate or office..."
-                options={(board?.memberBadges ?? [])
-                  .filter((m) => m.memberId !== myId && !m.hasAnonToday)
-                  .map((m) => ({
-                    value: m.memberId,
-                    label: m.name,
-                    sublabel: locations[m.locationIndex] ?? "Office",
-                  }))}
-              />
-              <div className="relative">
-                <input
-                  type="text"
-                  name="elf-task-title"
-                  autoComplete="off"
-                  required
-                  maxLength={500}
-                  value={elfTitle}
-                  onChange={(e) => setElfTitle(e.target.value)}
-                  placeholder="Write an anonymous task..."
-                  className="theme-input h-9 w-full rounded-xl border pl-3 pr-9 text-xs focus:border-amber-400 focus:outline-none sm:h-10 sm:text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => setElfTitle(pickRandomTaskIdea(elfTitle))}
-                  title="Random idea"
-                  aria-label="Random elf task idea"
-                  className="text-theme-muted absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 transition hover:text-amber-400"
-                >
-                  <Dices className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <div className="relative min-w-0 flex-1">
-                  <KeyRound className="text-theme-muted pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
-                  <input
-                    type={showElfPw ? "text" : "password"}
-                    name="elf-task-secret"
-                    autoComplete="new-password"
-                    required
-                    value={elfPassword}
-                    onChange={(e) => setElfPassword(e.target.value)}
-                    placeholder="Task password"
-                    className="theme-input h-9 w-full rounded-xl border pl-8 pr-8 text-xs focus:border-amber-400 focus:outline-none sm:h-10 sm:text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowElfPw((v) => !v)}
-                    aria-label={showElfPw ? "Hide password" : "Show password"}
-                    className="text-theme-muted absolute right-2.5 top-1/2 -translate-y-1/2"
-                  >
-                    {showElfPw ? (
-                      <EyeOff className="h-3.5 w-3.5" />
-                    ) : (
-                      <Eye className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 sm:h-10 sm:px-4 sm:text-sm"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Send
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
     </div>
   );
 }

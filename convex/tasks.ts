@@ -185,6 +185,11 @@ export const sendAnonymousCreditTask = mutation({
     }
 
     const dayKey = todayDayKey();
+    if (dayKey >= event.endDate) {
+      throw new Error(
+        "Elf tasks are closed on the final day! Only Secret Mom tasks today 🎅"
+      );
+    }
 
     // Sender limit: max 1 anonymous credit used per day
     const senderAnonToday = await ctx.db

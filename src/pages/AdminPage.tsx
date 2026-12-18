@@ -52,6 +52,10 @@ export function AdminPage() {
     api.admin.getAdminOverview,
     adminToken ? { sessionToken: adminToken } : "skip"
   );
+  const jarStatus = useQuery(
+    api.jar.getAdminJarStatus,
+    adminToken ? { sessionToken: adminToken } : "skip"
+  );
 
   useEffect(() => {
     if (adminToken && overview === null) {
@@ -67,6 +71,11 @@ export function AdminPage() {
   const runOneTimeDraw = useMutation(api.admin.runOneTimeDraw);
   const unlockReveal = useMutation(api.admin.unlockReveal);
   const deleteEvent = useMutation(api.admin.deleteEvent);
+  const adminOpenJar = useMutation(api.jar.adminOpenJar);
+  const adminCloseJar = useMutation(api.jar.adminCloseJar);
+  const adminEndJar = useMutation(api.jar.adminEndJar);
+
+  const [jarDuration, setJarDuration] = useState<string>("10");
 
   const [title, setTitle] = useState("Office Chris Mom 2026");
   const [locationInputs, setLocationInputs] = useState<string[]>([
@@ -214,6 +223,49 @@ export function AdminPage() {
       } else {
         setErrorMsg(msg);
       }
+    }
+  }
+
+  async function handleOpenJar() {
+    if (!adminToken) return;
+    setErrorMsg(null);
+    try {
+      const mins = Number(jarDuration);
+      await adminOpenJar({
+        sessionToken: adminToken,
+        durationMinutes: mins > 0 ? mins : undefined,
+      });
+      setStatusMsg(
+        mins > 0
+          ? `Task Jar opened for ${mins} minutes! Push notification sent to everyone.`
+          : "Task Jar opened! Push notification sent to everyone."
+      );
+    } catch (err) {
+      setErrorMsg(formatErrorMessage(err, "Failed to open Task Jar"));
+    }
+  }
+
+  async function handleCloseJar() {
+    if (!adminToken) return;
+    setErrorMsg(null);
+    try {
+      await adminCloseJar({ sessionToken: adminToken });
+      setStatusMsg(
+        "Task Jar closed! Everyone received a notification to pick 2 random tasks."
+      );
+    } catch (err) {
+      setErrorMsg(formatErrorMessage(err, "Failed to close Task Jar"));
+    }
+  }
+
+  async function handleEndJar() {
+    if (!adminToken) return;
+    setErrorMsg(null);
+    try {
+      await adminEndJar({ sessionToken: adminToken });
+      setStatusMsg("Task Jar picking ended.");
+    } catch (err) {
+      setErrorMsg(formatErrorMessage(err, "Failed to end Task Jar"));
     }
   }
 
@@ -612,6 +664,92 @@ export function AdminPage() {
                         {overview.event.revealUnlocked
                           ? "Party-Day Reveal Unlocked 🎉"
                           : "End Event & Unlock Reveal Board"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Task Jar Controls (Karaoke / Group Dare Jar) */}
+              {overview.event && overview.event.drawCompleted && jarStatus && (
+                <div className="mt-5 border-t border-[var(--subcard-border)] pt-4">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="text-theme-primary text-sm font-bold">
+                      🏺 Task Jar
+                    </h3>
+                    <span className="badge-amber rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase">
+                      {jarStatus.jarStatus}
+                    </span>
+                  </div>
+
+                  <p className="text-theme-muted mb-3 text-xs">
+                    Slips in jar: <strong>{jarStatus.totalSlips}</strong> (
+                    {jarStatus.contributorsCount} players) · Picked:{" "}
+                    <strong>{jarStatus.pickedSlips}</strong>
+                  </p>
+
+                  {(jarStatus.jarStatus === "idle" ||
+                    jarStatus.jarStatus === "closed") && (
+                    <div className="space-y-2">
+                      <label className="text-theme-muted block text-[11px] font-medium">
+                        Auto-close timer (optional)
+                      </label>
+                      <select
+                        value={jarDuration}
+                        onChange={(e) => setJarDuration(e.target.value)}
+                        className="theme-input w-full rounded-xl border px-3 py-2 text-xs"
+                      >
+                        <option value="5">5 minutes</option>
+                        <option value="10">10 minutes</option>
+                        <option value="15">15 minutes</option>
+                        <option value="30">30 minutes</option>
+                        <option value="0">Manual close only (no timer)</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenJar()}
+                        className="w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-emerald-800"
+                      >
+                        {jarStatus.jarStatus === "closed"
+                          ? "Re-open Task Jar 🏺"
+                          : "Open Task Jar & Notify All 🏺"}
+                      </button>
+                    </div>
+                  )}
+
+                  {jarStatus.jarStatus === "open" && (
+                    <div className="space-y-2">
+                      {jarStatus.jarClosesAt && (
+                        <p className="text-theme-muted text-[11px]">
+                          Auto-closes at{" "}
+                          {new Date(jarStatus.jarClosesAt).toLocaleTimeString(
+                            [],
+                            { hour: "2-digit", minute: "2-digit" }
+                          )}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleCloseJar()}
+                        className="w-full rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-red-800"
+                      >
+                        Close Jar & Start Picking 🎲
+                      </button>
+                    </div>
+                  )}
+
+                  {jarStatus.jarStatus === "picking" && (
+                    <div className="space-y-2">
+                      <p className="text-theme-muted text-[11px]">
+                        Players are picking 2 random tasks ({jarStatus.remainingSlips}{" "}
+                        slips left).
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleEndJar()}
+                        className="theme-pill w-full rounded-xl border border-[var(--subcard-border)] px-4 py-2 text-xs font-semibold"
+                      >
+                        End Picking Phase
                       </button>
                     </div>
                   )}

@@ -20,6 +20,17 @@ export default defineSchema({
     drawCompleted: v.boolean(),
     drawnAt: v.optional(v.number()),
     revealUnlocked: v.boolean(),
+    jarStatus: v.optional(
+      v.union(
+        v.literal("idle"),
+        v.literal("open"),
+        v.literal("picking"),
+        v.literal("closed")
+      )
+    ),
+    jarOpenedAt: v.optional(v.number()),
+    jarClosesAt: v.optional(v.number()),
+    jarRound: v.optional(v.number()),
   }),
 
   members: defineTable({
@@ -140,4 +151,17 @@ export default defineSchema({
     .index("by_member", ["memberId"])
     .index("by_event", ["eventId"])
     .index("by_endpoint", ["endpoint"]),
+
+  jarTasks: defineTable({
+    eventId: v.id("events"),
+    authorId: v.id("members"),
+    title: v.string(),
+    pickedByMemberId: v.optional(v.id("members")),
+    pickedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_event", ["eventId"])
+    .index("by_event_and_author", ["eventId", "authorId"])
+    .index("by_event_and_picker", ["eventId", "pickedByMemberId"]),
 });
