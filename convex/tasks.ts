@@ -235,7 +235,7 @@ export const sendAnonymousCreditTask = mutation({
 
     await ctx.scheduler.runAfter(0, internal.pushNode.sendPushToMember, {
       memberId: args.targetMemberId,
-      title: "🧝 Surprise Elf Task!",
+      title: "🎅 New Secret Mom Task!",
       body: title,
       url: "/dashboard",
       tag: `task-${taskId}`,

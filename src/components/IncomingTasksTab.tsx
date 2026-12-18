@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  SkipForward,
 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -56,7 +55,6 @@ export function IncomingTasksTab({
   tasks,
 }: IncomingTasksTabProps) {
   const completeTask = useMutation(api.tasks.completeTask);
-  const skipElfTask = useMutation(api.tasks.skipElfTask);
   const reactToTask = useMutation(api.tasks.reactToTask);
 
   const [activeTaskId, setActiveTaskId] = useState<Id<"tasks"> | null>(null);
@@ -105,18 +103,6 @@ export function IncomingTasksTab({
     }
   }
 
-  async function handleSkip(taskId: Id<"tasks">) {
-    setError(null);
-    setBusy(true);
-    try {
-      await skipElfTask({ sessionToken, taskId });
-    } catch (err) {
-      setError(formatErrorMessage(err, "Could not skip task"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const activeTasks = tasks.filter(
     (t) => t.status === "pending" || t.status === "in_review"
   );
@@ -153,14 +139,9 @@ export function IncomingTasksTab({
                 <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
                   <span
                     className="font-semibold"
-                    style={{
-                      color:
-                        t.taskType === "mom"
-                          ? "var(--badge-red-text)"
-                          : "var(--badge-emerald-text)",
-                    }}
+                    style={{ color: "var(--badge-red-text)" }}
                   >
-                    {t.taskType === "mom" ? "🎅 Secret Mom" : "🧝 Secret Elf"}
+                    🎅 Secret Mom
                   </span>
                   <span className="text-theme-muted">
                     · {formatFriendlyDay(t.dayKey)}
@@ -268,19 +249,8 @@ export function IncomingTasksTab({
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-red-700 px-3 text-xs font-semibold text-white hover:bg-red-800"
                   >
                     <Camera className="h-3.5 w-3.5" />
-                    {t.taskType === "mom" ? "Submit Proof" : "Mark Done"}
+                    Submit Proof
                   </button>
-                  {t.taskType === "anonymous" && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleSkip(t._id)}
-                      className="theme-pill inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--subcard-border)] px-2.5 text-xs font-semibold"
-                    >
-                      <SkipForward className="h-3 w-3" />
-                      Skip
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -314,14 +284,9 @@ export function IncomingTasksTab({
                     <div className="flex items-center gap-1.5">
                       <span
                         className="font-semibold"
-                        style={{
-                          color:
-                            t.taskType === "mom"
-                              ? "var(--badge-red-text)"
-                              : "var(--badge-emerald-text)",
-                        }}
+                        style={{ color: "var(--badge-red-text)" }}
                       >
-                        {t.taskType === "mom" ? "Secret Mom" : "Secret Elf"}
+                        Secret Mom
                       </span>
                       <span className="text-theme-muted">
                         · {formatFriendlyDay(t.dayKey)}

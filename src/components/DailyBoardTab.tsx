@@ -123,7 +123,6 @@ export function DailyBoardTab({
           <div className="festive-card divide-y divide-[var(--subcard-border)] overflow-hidden rounded-2xl border">
             {visibleTasks.map((task) => {
               const meta = STATUS_META[task.status] ?? STATUS_META.pending;
-              const isElf = task.taskType === "anonymous";
               const officeName =
                 locations[task.receiverLocationIndex] ??
                 `Office ${task.receiverLocationIndex + 1}`;
@@ -151,14 +150,6 @@ export function DailyBoardTab({
                       <span className="text-theme-muted truncate text-[11px]">
                         · {officeName}
                       </span>
-                      {isElf && (
-                        <span
-                          className="badge-emerald inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0 text-[10px] font-semibold leading-4"
-                          title="Anonymous Elf Task"
-                        >
-                          🧝 Elf
-                        </span>
-                      )}
                       <span
                         className="ml-auto shrink-0 text-[11px] font-medium"
                         style={{ color: meta.color }}
