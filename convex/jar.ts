@@ -11,7 +11,7 @@ import { requireAdminSession } from "./lib/auth";
 import { requireMemberSession } from "./lib/auth";
 
 export const MAX_JAR_SUBMISSIONS = 3;
-export const MAX_JAR_PICKS = 2;
+export const MAX_JAR_PICKS = 1;
 
 const jarStatusValidator = v.union(
   v.literal("idle"),
@@ -38,7 +38,7 @@ async function transitionJarToPicking(
   await ctx.scheduler.runAfter(0, internal.pushNode.sendPushToEvent, {
     eventId: event._id,
     title: "🎁 Time to Shake Santa's Jar!",
-    body: "Santa's Dare Jar is closed! Tap to pull your 2 surprise Christmas dares!",
+    body: "Santa's Dare Jar is closed! Tap to pull your surprise Christmas dare!",
     url: "/dashboard",
     tag: `jar-picking-${event.jarRound ?? 1}`,
   });

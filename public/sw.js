@@ -1,4 +1,4 @@
-const CACHE_NAME = "chris-mom-shell-v9";
+const CACHE_NAME = "chris-mom-shell-v10";
 const MEDIA_CACHE = "chris-mom-media-v1";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/icon.svg"];
 

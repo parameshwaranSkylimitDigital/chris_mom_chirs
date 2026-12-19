@@ -337,12 +337,8 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
     const aPick1 = await t.mutation(api.jar.pickFromJar, {
       sessionToken: aliceSession.sessionToken,
     });
-    const aPick2 = await t.mutation(api.jar.pickFromJar, {
-      sessionToken: aliceSession.sessionToken,
-    });
-    expect(aPick1._id).not.toBe(aPick2._id);
 
-    // 3rd pick rejected
+    // 2nd pick rejected (max 1 per player)
     await expect(
       t.mutation(api.jar.pickFromJar, { sessionToken: aliceSession.sessionToken })
     ).rejects.toThrow("already picked");
@@ -351,7 +347,7 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
       sessionToken: bobSession.sessionToken,
     });
 
-    // Toggle done on Alice's first picked task
+    // Toggle done on Alice's picked task
     await t.mutation(api.jar.toggleJarTaskDone, {
       sessionToken: aliceSession.sessionToken,
       jarTaskId: aPick1._id,
@@ -362,12 +358,12 @@ describe("Chris Mom / Chris privacy, tasks, credits & blind draw", () => {
     });
     expect(jarView.jarStatus).toBe("picking");
     expect(jarView.totalSlipsInJar).toBe(6);
-    expect(jarView.unclaimedSlipsInJar).toBe(3);
+    expect(jarView.unclaimedSlipsInJar).toBe(4);
     expect(jarView.everyonePicks.length).toBe(2);
     const aliceEntry = jarView.everyonePicks.find(
       (e: { memberName: string }) => e.memberName === "Alice"
     );
-    expect(aliceEntry?.tasks.length).toBe(2);
+    expect(aliceEntry?.tasks.length).toBe(1);
     expect(aliceEntry?.tasks.some((x: { completedAt: number | null }) => x.completedAt !== null)).toBe(true);
   });
 });

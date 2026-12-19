@@ -251,7 +251,7 @@ export function AdminPage() {
     try {
       await adminCloseJar({ sessionToken: adminToken });
       setStatusMsg(
-        "Task Jar closed! Everyone received a notification to pick 2 random tasks."
+        "Task Jar closed! Everyone received a notification to pick a random task."
       );
     } catch (err) {
       setErrorMsg(formatErrorMessage(err, "Failed to close Task Jar"));
@@ -741,7 +741,7 @@ export function AdminPage() {
                   {jarStatus.jarStatus === "picking" && (
                     <div className="space-y-2">
                       <p className="text-theme-muted text-[11px]">
-                        Players are picking 2 random tasks ({jarStatus.remainingSlips}{" "}
+                        Players are picking 1 random task ({jarStatus.remainingSlips}{" "}
                         slips left).
                       </p>
                       <button

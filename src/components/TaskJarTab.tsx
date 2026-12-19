@@ -319,7 +319,7 @@ export function TaskJarTab({ sessionToken }: TaskJarTabProps) {
                 {jar.jarStatus === "open"
                   ? `Toss up to ${jar.maxSubmissions} funny Christmas dares or karaoke challenges! Once sealed, no take-backs.`
                   : jar.jarStatus === "picking"
-                    ? `Give Santa's jar a shake and pull ${jar.maxPicks} surprise dares!`
+                    ? `Give Santa's jar a shake and pull ${jar.maxPicks === 1 ? "a" : jar.maxPicks} surprise dare${jar.maxPicks === 1 ? "" : "s"}!`
                     : jar.jarStatus === "closed"
                       ? "Time to perform the Christmas dares you pulled!"
                       : "Santa is still polishing the jar—hang tight!"}
@@ -470,12 +470,16 @@ export function TaskJarTab({ sessionToken }: TaskJarTabProps) {
                 <Sparkles className="h-4 w-4" />
                 {busy
                   ? "Shaking Santa's Jar... 🎅"
-                  : `Shake Santa's Jar & Pull Dare #${jar.myPickedTasks.length + 1}! 🎁`}
+                  : jar.maxPicks === 1
+                    ? "Shake Santa's Jar & Pull Your Dare! 🎁"
+                    : `Shake Santa's Jar & Pull Dare #${jar.myPickedTasks.length + 1}! 🎁`}
               </button>
             )
           ) : (
             <div className="badge-emerald mb-4 rounded-xl border px-3 py-2 text-center text-xs font-bold">
-              You pulled both Christmas dares! Show us what you&apos;ve got! 🎄
+              {jar.maxPicks === 1
+                ? "You pulled your Christmas dare! Show us what you've got! 🎄"
+                : "You pulled both Christmas dares! Show us what you've got! 🎄"}
             </div>
           )}
 
