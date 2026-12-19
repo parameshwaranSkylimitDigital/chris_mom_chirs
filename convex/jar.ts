@@ -369,8 +369,8 @@ export const addJarTask = mutation({
     }
 
     const title = args.title.trim();
-    if (!title || title.length > 300) {
-      throw new Error("Task must be between 1 and 300 characters");
+    if (!title) {
+      throw new Error("Please enter a dare before dropping it in!");
     }
 
     const mine = await ctx.db

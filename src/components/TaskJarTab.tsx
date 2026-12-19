@@ -390,7 +390,6 @@ export function TaskJarTab({ sessionToken }: TaskJarTabProps) {
                 <input
                   type="text"
                   required
-                  maxLength={300}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Write a funny dare (sing, dance, Santa laugh...)"
